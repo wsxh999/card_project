@@ -1,0 +1,16 @@
+﻿card_id,image_name,card_name,weapon,effect_description,damage,defense,cd,attack_range,card_type
+wq_1_1,,徒手,bare_hand,没有装备任何武器,0,0,,1,wuqi
+wq_2_1,,普通木剑,sword_long,无,1,0,0,3,wuqi
+wq_2_2,,青锋剑,sword_long,锋不可挡，使用后本回合破防效率提升1.5倍,5,0,5,3,wuqi
+wq_3_1,,普通长棍,stick_long,无,1,0,0,5,wuqi
+wq_3_2,,鸟不飞,stick_long,圈禁对手，2回合内禁用轻功,3,2,5,5,wuqi
+wq_4_1,,普通双刺,thorn,无,1,0,0,4,wuqi
+wq_4_2,,恨天,thorn,恨天毒地，不亡此身，本回合内血量不会低于1点,4,0,6,4,wuqi
+wq_5_1,,普通短棍,stick_short,无,1,0,0,3,wuqi
+wq_5_2,,闷棍,stick_short,打家劫舍必备神器，使用后非红霸体对手陷入眩晕1回合,4,1,8,3,wuqi
+wq_6_1,,普通匕首,poniard,无,1,0,0,2,wuqi
+wq_6_2,,鱼肠,poniard,无视格挡，使目标中毒2回合,8,0,5,2,wuqi
+wq_7_1,,普通飞爪,hook,无,1,0,0,15,wuqi
+wq_7_2,,血滴子,hook,斩杀线收割者，直接控制击杀血量低于20%的非霸体目标,10,0,8,15,wuqi
+wq_8_1,,普通飞镖,hidden,无,1,0,0,20,wuqi
+wq_8_2,,枣核钉,hidden,裘千尺的唾沫，恶心又有毒，击中时使对方轻功值消耗翻倍,5,0,3,20,wuqi

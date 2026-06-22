@@ -1,0 +1,61 @@
+{
+  "personalities": {
+    "攻击型": {
+      "description": "偏好伤卡，适合快速压制对手",
+      "card_weights": {
+        "伤": 0.60,
+        "破": 0.20,
+        "挡": 0.10,
+        "神": 0.10
+      },
+      "ai_params": {
+        "aggression": 0.8,
+        "defense_priority": 0.2,
+        "random_deviation": 0.15
+      }
+    },
+    "防守型": {
+      "description": "偏好挡卡和神卡，以防御和回复为主",
+      "card_weights": {
+        "伤": 0.20,
+        "破": 0.10,
+        "挡": 0.40,
+        "神": 0.30
+      },
+      "ai_params": {
+        "aggression": 0.3,
+        "defense_priority": 0.7,
+        "random_deviation": 0.15
+      }
+    },
+    "均衡型": {
+      "description": "各类型均分出牌，无明显倾向",
+      "card_weights": {
+        "伤": 0.25,
+        "破": 0.25,
+        "挡": 0.25,
+        "神": 0.25
+      },
+      "ai_params": {
+        "aggression": 0.5,
+        "defense_priority": 0.5,
+        "random_deviation": 0.20
+      }
+    },
+    "诡变型": {
+      "description": "每回合随机切换倾向，难以预测",
+      "card_weights": {
+        "伤": 0.0,
+        "破": 0.0,
+        "挡": 0.0,
+        "神": 0.0
+      },
+      "ai_params": {
+        "aggression": 0.5,
+        "defense_priority": 0.5,
+        "random_deviation": 1.0,
+        "shuffle_each_turn": true
+      }
+    }
+  }
+}

@@ -1,0 +1,774 @@
+class_name BattleUI extends Control
+
+## Main battle UI — connects to [BattleController] signals and drives all
+## on-screen battle presentation (GDD §1.3.2 layout).
+##
+## Layout (top → bottom):
+##   ┌──────────────────────────────┐
+##   │  Enemy HP / Inner / Anger     │
+##   │  Player HP / Inner / Anger    │
+##   │  Distance display             │
+##   │  Enemy slots ─ Player slots   │ ← count auto-detected from scene
+##   ├──────────────────────────────┤
+##   │  Hand area (scrollable)       │
+##   ├──────────────┬───────────────┤
+##   │  Character   │  Battle log    │
+##   │  display     │                │
+##   └──────────────┴───────────────┘
+##
+## All game logic lives in BattleController; this file does display + input
+## forwarding only.
+
+# ——— signals (forwarded from card interactions) ———
+signal card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapon: String, invincible: int, attack_range: String)
+
+# ——————————————————————————————
+#  BattleController reference
+# ——————————————————————————————
+
+@onready var battle_controller: BattleController = $"../BattleController"
+
+# ——————————————————————————————
+#  Resource bars
+# ——————————————————————————————
+
+@onready var enemy_hp_bar: ProgressBar     = $TopPanel/EnemyBars/HPBar
+@onready var enemy_hp_label: Label         = $TopPanel/EnemyBars/HPBar/HPLabel
+@onready var enemy_inner_label: Label      = $TopPanel/EnemyBars/InnerLabel
+@onready var enemy_anger_label: Label      = $TopPanel/EnemyBars/AngerLabel
+
+@onready var player_hp_bar: ProgressBar    = $TopPanel/PlayerBars/HPBar
+@onready var player_hp_label: Label        = $TopPanel/PlayerBars/HPBar/HPLabel
+@onready var player_inner_label: Label     = $TopPanel/PlayerBars/InnerLabel
+@onready var player_anger_label: Label     = $TopPanel/PlayerBars/AngerLabel
+
+@onready var distance_label: Label         = $TopPanel/DistanceLabel
+
+# ——————————————————————————————
+#  Card slots (auto-detected from scene children)
+# ——————————————————————————————
+
+@onready var enemy_slots: Array[CardSlot]  = []
+@onready var player_slots: Array[CardSlot] = []
+
+# ——————————————————————————————
+#  Hand area
+# ——————————————————————————————
+
+@onready var hand_container: HBoxContainer = $HandArea/HandContainer
+@onready var hand_scroll: ScrollContainer  = $HandArea
+
+# ——————————————————————————————
+#  Equipment panel (phase 0)
+# ——————————————————————————————
+
+@onready var equipment_panel: Panel        = $EquipmentPanel
+@onready var equip_weapon_opts: OptionButton = $EquipmentPanel/VBox/WeaponOption
+@onready var equip_neigong_opts: OptionButton = $EquipmentPanel/VBox/NeigongOption
+@onready var equip_qinggong_opts: OptionButton = $EquipmentPanel/VBox/QinggongOption
+@onready var equip_confirm_btn: Button     = $EquipmentPanel/VBox/ConfirmBtn
+
+# ——————————————————————————————
+#  Qinggong direction (phase 3)
+# ——————————————————————————————
+
+@onready var qinggong_panel: Panel         = $QinggongPanel
+@onready var qinggong_pull_btn: Button     = $QinggongPanel/PullBtn
+@onready var qinggong_push_btn: Button     = $QinggongPanel/PushBtn
+
+# ——————————————————————————————
+#  Confirm / controls (phase 3)
+# ——————————————————————————————
+
+@onready var confirm_cards_btn: Button     = $ControlsPanel/ConfirmBtn
+@onready var turn_label: Label             = $TopPanel/TurnLabel
+
+# ——————————————————————————————
+#  Damage popup area
+# ——————————————————————————————
+
+@onready var popup_container: Control      = $PopupContainer
+
+# ——————————————————————————————
+#  Win / Loss overlay
+# ——————————————————————————————
+
+@onready var result_overlay: Panel         = $ResultOverlay
+@onready var result_label: Label           = $ResultOverlay/ResultLabel
+@onready var result_restart_btn: Button    = $ResultOverlay/RestartBtn
+
+# ——————————————————————————————
+#  State
+# ——————————————————————————————
+
+var selected_hand_card: Card = null          ## Card the player clicked in hand
+var selected_qinggong_dir: String = ""        ## "pull" / "push" / ""
+var available_weapons: Array[WeaponCardData] = []
+var available_neigongs: Array[NeigongCardData] = []
+var available_qinggongs: Array[QinggongCardData] = []
+var chosen_weapon: WeaponCardData = null
+var chosen_neigong: NeigongCardData = null
+var chosen_qinggong: QinggongCardData = null
+
+## Create a CardUI node. Uses the card_ui scene if available, otherwise
+## constructs a bare CardUI via script (useful before .tscn is authored).
+func _create_card_ui_node() -> CardUI:
+	if ResourceLoader.exists("res://scenes/card_ui.tscn"):
+		var packed: PackedScene = load("res://scenes/card_ui.tscn") as PackedScene
+		if packed:
+			return packed.instantiate() as CardUI
+	# Fallback: bare instance (no pre-built child nodes; labels created on the fly)
+	var cui: CardUI = CardUI.new()
+	cui.custom_minimum_size = Vector2(120, 170)
+	return cui
+
+
+# ——————————————————————————————
+#  Lifecycle
+# ——————————————————————————————
+
+func _ready() -> void:
+	_validate_references()
+	_collect_slot_references()
+	_connect_battle_signals()
+	_connect_ui_signals()
+	_load_available_equipment()
+	_set_initial_visibility()
+
+
+func _validate_references() -> void:
+	if battle_controller == null:
+		push_error("BattleUI: BattleController node not found (expected sibling)")
+
+
+func _collect_slot_references() -> void:
+	enemy_slots.clear()
+	player_slots.clear()
+
+	# ——— enemy slots: scan EnemySlots container children ———
+	var enemy_container: Node = get_node_or_null("EnemySlots")
+	if enemy_container:
+		var i: int = 0
+		for child in enemy_container.get_children():
+			if child.name.begins_with("Slot"):
+				var es: CardSlot = child as CardSlot
+				if es:
+					es.slot_index = i
+					es.slot_type = CardSlot.SlotType.ENEMY
+					if not es._slot_clicked.is_connected(_on_enemy_slot_clicked):
+						es._slot_clicked.connect(_on_enemy_slot_clicked.bind(i))
+					enemy_slots.append(es)
+					i += 1
+	else:
+		push_warning("BattleUI: EnemySlots container not found — enemy slots empty")
+
+	# ——— player slots: scan PlayerSlots container children ———
+	var player_container: Node = get_node_or_null("PlayerSlots")
+	if player_container:
+		var i: int = 0
+		for child in player_container.get_children():
+			if child.name.begins_with("Slot"):
+				var ps: CardSlot = child as CardSlot
+				if ps:
+					ps.slot_index = i
+					ps.slot_type = CardSlot.SlotType.PLAYER
+					if not ps._slot_clicked.is_connected(_on_player_slot_clicked):
+						ps._slot_clicked.connect(_on_player_slot_clicked.bind(i))
+					player_slots.append(ps)
+					i += 1
+	else:
+		push_warning("BattleUI: PlayerSlots container not found — player slots empty")
+
+	print("BattleUI: collected %d enemy slots, %d player slots" % [enemy_slots.size(), player_slots.size()])
+
+
+func _set_initial_visibility() -> void:
+	if equipment_panel:
+		equipment_panel.visible = false
+	if qinggong_panel:
+		qinggong_panel.visible = false
+	if confirm_cards_btn:
+		confirm_cards_btn.visible = false
+	if result_overlay:
+		result_overlay.visible = false
+
+
+# ——————————————————————————————
+#  Available equipment loading
+# ——————————————————————————————
+
+func _load_available_equipment() -> void:
+	# Weapons
+	var wuqi_raw: Array[BaseCardData] = DataLoader.get_cards_by_type("wuqi")
+	available_weapons.assign(wuqi_raw.filter(func(c): return c is WeaponCardData))
+
+	# Neigongs
+	var neigong_raw: Array[BaseCardData] = DataLoader.get_cards_by_type("neigong")
+	available_neigongs.assign(neigong_raw.filter(func(c): return c is NeigongCardData))
+
+	# Qinggongs — placeholder: no CSV yet, create a default entry
+	available_qinggongs.clear()
+	_populate_equipment_dropdowns()
+
+
+func _populate_equipment_dropdowns() -> void:
+	if equip_weapon_opts:
+		equip_weapon_opts.clear()
+		for w in available_weapons:
+			equip_weapon_opts.add_item(w.card_name)
+		if available_weapons.size() > 0:
+			equip_weapon_opts.select(0)
+			chosen_weapon = available_weapons[0]
+
+	if equip_neigong_opts:
+		equip_neigong_opts.clear()
+		for n in available_neigongs:
+			equip_neigong_opts.add_item(n.card_name)
+		if available_neigongs.size() > 0:
+			equip_neigong_opts.select(0)
+			chosen_neigong = available_neigongs[0]
+
+	if equip_qinggong_opts:
+		equip_qinggong_opts.clear()
+		if available_qinggongs.size() > 0:
+			for q in available_qinggongs:
+				equip_qinggong_opts.add_item(q.card_name)
+			equip_qinggong_opts.select(0)
+			chosen_qinggong = available_qinggongs[0]
+		else:
+			equip_qinggong_opts.add_item("无轻功")
+			equip_qinggong_opts.select(0)
+			chosen_qinggong = null
+
+
+# ——————————————————————————————
+#  BattleController signal wiring
+# ——————————————————————————————
+
+func _connect_battle_signals() -> void:
+	var bc: BattleController = battle_controller
+	if bc == null:
+		return
+
+	if not bc.battle_started.is_connected(_on_battle_started):
+		bc.battle_started.connect(_on_battle_started)
+	if not bc.equipment_phase_started.is_connected(_on_equipment_phase_started):
+		bc.equipment_phase_started.connect(_on_equipment_phase_started)
+	if not bc.turn_started.is_connected(_on_turn_started):
+		bc.turn_started.connect(_on_turn_started)
+	if not bc.enemy_card_revealed.is_connected(_on_enemy_card_revealed):
+		bc.enemy_card_revealed.connect(_on_enemy_card_revealed)
+	if not bc.all_enemy_cards_revealed.is_connected(_on_all_enemy_cards_revealed):
+		bc.all_enemy_cards_revealed.connect(_on_all_enemy_cards_revealed)
+	if not bc.player_response_phase_started.is_connected(_on_player_response_phase_started):
+		bc.player_response_phase_started.connect(_on_player_response_phase_started)
+	if not bc.settlement_complete.is_connected(_on_settlement_complete):
+		bc.settlement_complete.connect(_on_settlement_complete)
+	if not bc.battle_ended.is_connected(_on_battle_ended):
+		bc.battle_ended.connect(_on_battle_ended)
+	if not bc.distance_changed.is_connected(_on_distance_changed):
+		bc.distance_changed.connect(_on_distance_changed)
+
+
+func _connect_ui_signals() -> void:
+	# Equipment dropdowns
+	if equip_weapon_opts and not equip_weapon_opts.item_selected.is_connected(_on_weapon_selected):
+		equip_weapon_opts.item_selected.connect(_on_weapon_selected)
+	if equip_neigong_opts and not equip_neigong_opts.item_selected.is_connected(_on_neigong_selected):
+		equip_neigong_opts.item_selected.connect(_on_neigong_selected)
+	if equip_qinggong_opts and not equip_qinggong_opts.item_selected.is_connected(_on_qinggong_selected):
+		equip_qinggong_opts.item_selected.connect(_on_qinggong_selected)
+	if equip_confirm_btn and not equip_confirm_btn.pressed.is_connected(_on_equip_confirm):
+		equip_confirm_btn.pressed.connect(_on_equip_confirm)
+
+	# Qinggong direction
+	if qinggong_pull_btn and not qinggong_pull_btn.pressed.is_connected(_on_qinggong_pull):
+		qinggong_pull_btn.pressed.connect(_on_qinggong_pull)
+	if qinggong_push_btn and not qinggong_push_btn.pressed.is_connected(_on_qinggong_push):
+		qinggong_push_btn.pressed.connect(_on_qinggong_push)
+
+	# Confirm cards
+	if confirm_cards_btn and not confirm_cards_btn.pressed.is_connected(_on_confirm_cards):
+		confirm_cards_btn.pressed.connect(_on_confirm_cards)
+
+	# Restart
+	if result_restart_btn and not result_restart_btn.pressed.is_connected(_on_restart):
+		result_restart_btn.pressed.connect(_on_restart)
+
+
+# ——————————————————————————————
+#  Signal handlers — BattleController
+# ——————————————————————————————
+
+func _on_battle_started() -> void:
+	_refresh_resource_bars()
+
+
+func _on_equipment_phase_started() -> void:
+	if equipment_panel:
+		equipment_panel.visible = true
+		equipment_panel.modulate = Color.WHITE
+	if hand_container:
+		for child in hand_container.get_children():
+			child.queue_free()
+
+
+func _on_turn_started(turn: int) -> void:
+	selected_hand_card = null
+	selected_qinggong_dir = ""
+	_refresh_resource_bars()
+	_refresh_hand_display()
+	_clear_all_slots()
+	if turn_label:
+		turn_label.text = "回合 %d" % (turn + 1)
+	if qinggong_panel:
+		qinggong_panel.visible = false
+	if confirm_cards_btn:
+		confirm_cards_btn.visible = false
+
+
+func _on_enemy_card_revealed(index: int, card: Card) -> void:
+	if index >= 0 and index < enemy_slots.size():
+		enemy_slots[index].place_card(card)
+
+
+func _on_all_enemy_cards_revealed() -> void:
+	pass  # All enemy cards are visible in slots now
+
+
+func _on_player_response_phase_started() -> void:
+	# Enable hand interaction
+	_refresh_hand_display()
+
+	# Show qinggong direction panel (if player has qinggong equipped)
+	if battle_controller.player.equipped_qinggong != null:
+		if qinggong_panel:
+			qinggong_panel.visible = true
+
+	# Show confirm button
+	if confirm_cards_btn:
+		confirm_cards_btn.visible = true
+
+
+func _on_settlement_complete(results: Array) -> void:
+	# results is Array[CounterSystem.SettlementResult]
+	for i in range(results.size()):
+		var sr = results[i]
+		if sr == null:
+			continue
+		var sr_typed: CounterSystem.SettlementResult = sr as CounterSystem.SettlementResult
+		_show_damage_popup(i, sr_typed)
+	_refresh_resource_bars()
+
+	# Flash slots with counter color coding
+	_flash_counter_results(results)
+
+
+func _on_battle_ended(winner: String) -> void:
+	if result_overlay:
+		result_overlay.visible = true
+	if result_label:
+		match winner:
+			"player":
+				result_label.text = "胜利！"
+				result_label.modulate = Color.GOLD
+			"enemy":
+				result_label.text = "败北…"
+				result_label.modulate = Color.RED
+			"escape":
+				result_label.text = "脱离战斗"
+				result_label.modulate = Color.CYAN
+	if confirm_cards_btn:
+		confirm_cards_btn.visible = false
+	if qinggong_panel:
+		qinggong_panel.visible = false
+
+
+func _on_distance_changed(new_distance: int) -> void:
+	_update_distance_label(new_distance)
+
+
+# ——————————————————————————————
+#  Signal handlers — UI controls
+# ——————————————————————————————
+
+func _on_weapon_selected(idx: int) -> void:
+	if idx >= 0 and idx < available_weapons.size():
+		chosen_weapon = available_weapons[idx]
+
+
+func _on_neigong_selected(idx: int) -> void:
+	if idx >= 0 and idx < available_neigongs.size():
+		chosen_neigong = available_neigongs[idx]
+
+
+func _on_qinggong_selected(idx: int) -> void:
+	if idx >= 0 and idx < available_qinggongs.size():
+		chosen_qinggong = available_qinggongs[idx]
+	else:
+		chosen_qinggong = null
+
+
+func _on_equip_confirm() -> void:
+	if equipment_panel:
+		equipment_panel.visible = false
+
+	# Build starter deck from wuxue cards matching the chosen weapon
+	var deck_cards: Array[Card] = _build_starter_deck(chosen_weapon)
+
+	battle_controller.confirm_equipment(
+		chosen_weapon, chosen_neigong, chosen_qinggong, deck_cards
+	)
+
+
+func _on_qinggong_pull() -> void:
+	selected_qinggong_dir = "pull" if selected_qinggong_dir != "pull" else ""
+	if qinggong_pull_btn:
+		qinggong_pull_btn.modulate = Color.GREEN if selected_qinggong_dir == "pull" else Color.WHITE
+	if qinggong_push_btn:
+		qinggong_push_btn.modulate = Color.WHITE
+
+
+func _on_qinggong_push() -> void:
+	selected_qinggong_dir = "push" if selected_qinggong_dir != "push" else ""
+	if qinggong_push_btn:
+		qinggong_push_btn.modulate = Color.RED if selected_qinggong_dir == "push" else Color.WHITE
+	if qinggong_pull_btn:
+		qinggong_pull_btn.modulate = Color.WHITE
+
+
+func _on_confirm_cards() -> void:
+	var cards_to_play: Array[Card] = []
+	for slot in player_slots:
+		if slot.has_card():
+			cards_to_play.append(slot.filled_card)
+
+	battle_controller.confirm_player_cards(cards_to_play, selected_qinggong_dir)
+
+	# Disable controls
+	if confirm_cards_btn:
+		confirm_cards_btn.visible = false
+	if qinggong_panel:
+		qinggong_panel.visible = false
+	selected_hand_card = null
+
+
+func _on_restart() -> void:
+	get_tree().reload_current_scene()
+
+
+# ——————————————————————————————
+#  Slot interaction (card placement)
+# ——————————————————————————————
+
+func _on_player_slot_clicked(slot: CardSlot) -> void:
+	if slot.has_card():
+		# Remove card from slot, return to hand visual
+		slot.clear_slot()
+		_refresh_hand_display()
+	elif selected_hand_card != null:
+		slot.place_card(selected_hand_card)
+		slot.set_equipped_weapon(battle_controller.player.equipped_weapon)
+		# Deselect
+		_deselect_all_hand_cards()
+		selected_hand_card = null
+
+
+func _on_enemy_slot_clicked(index: int) -> void:
+	pass  # Enemy slots are read-only
+
+
+# ——————————————————————————————
+#  Hand display
+# ——————————————————————————————
+
+func _refresh_hand_display() -> void:
+	if hand_container == null:
+		return
+
+	# Clear existing
+	for child in hand_container.get_children():
+		child.queue_free()
+
+	var player_ref: Player = battle_controller.player
+	if player_ref == null:
+		return
+
+	var weapon: WeaponCardData = player_ref.equipped_weapon
+
+	for card in player_ref.hand:
+		var card_ui: CardUI = _create_card_ui(card, weapon)
+		hand_container.add_child(card_ui)
+
+
+func _create_card_ui(card: Card, weapon: WeaponCardData) -> CardUI:
+	var card_ui: CardUI = _create_card_ui_node()
+
+	card_ui.set_card(card)
+	if weapon:
+		card_ui.set_equipped_weapon(weapon)
+
+	# Wire card_ui signals
+	if not card_ui.card_clicked.is_connected(_on_hand_card_clicked):
+		card_ui.card_clicked.connect(_on_hand_card_clicked)
+	if not card_ui.card_hovered.is_connected(_on_hand_card_hovered):
+		card_ui.card_hovered.connect(_on_hand_card_hovered)
+	if not card_ui.card_unhovered.is_connected(_on_hand_card_unhovered):
+		card_ui.card_unhovered.connect(_on_hand_card_unhovered)
+
+	# Update cooldown display
+	card_ui.set_card(card)  # re-triggers display refresh
+
+	return card_ui
+
+
+func _on_hand_card_clicked(p_card: Card) -> void:
+	var distance: int = battle_controller.current_distance
+	var player_ref: Player = battle_controller.player
+	var can_play: bool = p_card.can_play(
+		player_ref.inner, player_ref.anger, distance, player_ref.equipped_weapon
+	)
+	if not can_play:
+		return  # card is on cooldown, insufficient resources, weapon mismatch, or out of range
+
+	# Toggle selection
+	if selected_hand_card == p_card:
+		_deselect_all_hand_cards()
+		selected_hand_card = null
+	else:
+		_deselect_all_hand_cards()
+		selected_hand_card = p_card
+		_highlight_card_in_hand(p_card)
+
+
+func _on_hand_card_hovered(p_card: Card) -> void:
+	# Forward to character display panel (§1.3.2)
+	var fc: FightCardData = p_card.data if p_card.data is FightCardData else null
+	var sub_type: String = ""
+	var weapon: String = ""
+	var invincible: int = 0
+	var atk_range: String = ""
+	if fc:
+		sub_type = fc.sub_type
+		weapon = fc.weapon
+		invincible = fc.invincible_state
+		atk_range = fc.attack_range
+	card_hovered_for_display.emit(fc, sub_type, weapon, invincible, atk_range)
+
+
+func _on_hand_card_unhovered(_p_card: Card) -> void:
+	card_hovered_for_display.emit(null, "", "", 0, "")
+
+
+func _highlight_card_in_hand(p_card: Card) -> void:
+	for child in hand_container.get_children():
+		var cui: CardUI = child as CardUI
+		if cui and cui.card == p_card:
+			cui.set_selected(true)
+		else:
+			cui.set_selected(false)
+
+
+func _deselect_all_hand_cards() -> void:
+	for child in hand_container.get_children():
+		var cui: CardUI = child as CardUI
+		if cui:
+			cui.set_selected(false)
+
+
+# ——————————————————————————————
+#  Resource bar updates
+# ——————————————————————————————
+
+func _refresh_resource_bars() -> void:
+	var p: Player = battle_controller.player
+	var e: Enemy = battle_controller.enemy
+	if p == null or e == null:
+		return
+
+	# Player HP
+	if player_hp_bar:
+		player_hp_bar.max_value = p.max_hp
+		player_hp_bar.value = p.hp
+	if player_hp_label:
+		player_hp_label.text = "%d / %d" % [p.hp, p.max_hp]
+	if player_inner_label:
+		player_inner_label.text = "内力 %d/%d" % [p.inner, p.max_inner]
+	if player_anger_label:
+		player_anger_label.text = "怒气 %d/%d" % [p.anger, p.max_anger]
+
+	# Enemy HP
+	if enemy_hp_bar:
+		enemy_hp_bar.max_value = e.max_hp
+		enemy_hp_bar.value = e.hp
+	if enemy_hp_label:
+		enemy_hp_label.text = "%d / %d" % [e.hp, e.max_hp]
+	if enemy_inner_label:
+		enemy_inner_label.text = "内力 %d/%d" % [e.inner, e.max_inner]
+	if enemy_anger_label:
+		enemy_anger_label.text = "怒气 %d/%d" % [e.anger, e.max_anger]
+
+	# Distance
+	_update_distance_label(battle_controller.current_distance)
+
+
+func _update_distance_label(dist: int) -> void:
+	if distance_label == null:
+		return
+	distance_label.text = "距离 %d" % dist
+	# Distance color rules (GDD §1.3.2)
+	match dist:
+		1, 2, 3:
+			distance_label.modulate = Color.WHITE        # 近战
+			distance_label.add_theme_font_size_override("font_size", 14)
+		4, 5, 6:
+			distance_label.modulate = Color.WHITE        # 中距
+			distance_label.add_theme_font_size_override("font_size", 18)
+		_:
+			distance_label.modulate = Color.GOLD         # 远距
+			distance_label.add_theme_font_size_override("font_size", 24)
+
+
+# ——————————————————————————————
+#  Slot management
+# ——————————————————————————————
+
+func _clear_all_slots() -> void:
+	for slot in enemy_slots:
+		slot.clear_slot()
+	for slot in player_slots:
+		slot.clear_slot()
+
+
+# ——————————————————————————————
+#  Damage popups (§1.3.2 settlement display)
+# ——————————————————————————————
+
+func _show_damage_popup(slot_index: int, sr: CounterSystem.SettlementResult) -> void:
+	if popup_container == null:
+		return
+
+	var enemy_dmg: int = sr.get_enemy_damage_int() if sr.has_method("get_enemy_damage_int") else 0
+	var player_dmg: int = sr.get_player_damage_int() if sr.has_method("get_player_damage_int") else 0
+	var counter_level: int = sr.counter_level if "counter_level" in sr else 0
+
+	# Enemy damage popup (on enemy slot)
+	if enemy_dmg > 0 and slot_index < enemy_slots.size():
+		_spawn_floating_number(enemy_slots[slot_index].global_position, str(enemy_dmg), Color.RED)
+
+	# Player damage popup (on player slot)
+	if player_dmg > 0 and slot_index < player_slots.size():
+		_spawn_floating_number(player_slots[slot_index].global_position, str(player_dmg), Color.RED)
+
+	# Counter result text
+	var counter_text: String = ""
+	var counter_color: Color = Color.WHITE
+	match counter_level:
+		2:
+			counter_text = "克制！"
+			counter_color = Color.GREEN
+		-2:
+			counter_text = "被克制！"
+			counter_color = Color.RED
+		1:
+			counter_text = "优势"
+			counter_color = Color.LIME
+		-1:
+			counter_text = "劣势"
+			counter_color = Color.ORANGE
+
+	if counter_text != "" and slot_index < player_slots.size():
+		_spawn_floating_text(player_slots[slot_index].global_position, counter_text, counter_color)
+
+
+func _spawn_floating_number(pos: Vector2, text: String, color: Color) -> void:
+	var label: Label = Label.new()
+	label.text = text
+	label.modulate = color
+	label.add_theme_font_size_override("font_size", 28)
+	label.position = pos - Vector2(0, 40)
+	popup_container.add_child(label)
+
+	var tween: Tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "position:y", pos.y - 100, 1.0) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate:a", 0.0, 1.0) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_callback(label.queue_free).set_delay(1.0)
+
+
+func _spawn_floating_text(pos: Vector2, text: String, color: Color) -> void:
+	var label: Label = Label.new()
+	label.text = text
+	label.modulate = color
+	label.add_theme_font_size_override("font_size", 20)
+	label.position = pos - Vector2(0, 60)
+	popup_container.add_child(label)
+
+	var tween: Tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "position:y", pos.y - 130, 1.5) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "modulate:a", 0.0, 1.5) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_callback(label.queue_free).set_delay(1.5)
+
+
+# ——————————————————————————————
+#  Counter result flash
+# ——————————————————————————————
+
+func _flash_counter_results(results: Array) -> void:
+	for i in range(results.size()):
+		var sr = results[i]
+		if sr == null:
+			continue
+		var sr_typed: CounterSystem.SettlementResult = sr as CounterSystem.SettlementResult
+		var cl: int = sr_typed.counter_level if "counter_level" in sr_typed else 0
+		var flash_color: Color = Color.WHITE
+		match cl:
+			2, 1: flash_color = Color(0.2, 1.0, 0.2, 0.3)  # green tint for advantage
+			-2, -1: flash_color = Color(1.0, 0.2, 0.2, 0.3)  # red tint for disadvantage
+
+		if i < player_slots.size():
+			_flash_slot(player_slots[i], flash_color)
+		if i < enemy_slots.size():
+			_flash_slot(enemy_slots[i], flash_color)
+
+
+func _flash_slot(slot: CardSlot, color: Color) -> void:
+	# Kill any prior tween on this slot to avoid competing tweeners (§tween-animation checklist)
+	if slot.has_meta("flash_tween"):
+		var old: Tween = slot.get_meta("flash_tween") as Tween
+		if old and old.is_valid():
+			old.kill()
+	# Reset to base color before starting new flash sequence
+	slot.modulate = Color.WHITE
+	var tween: Tween = create_tween()
+	slot.set_meta("flash_tween", tween)
+	tween.tween_property(slot, "modulate", color, 0.15) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(slot, "modulate", Color.WHITE, 0.3) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_callback(func(): slot.remove_meta("flash_tween"))
+
+
+# ——————————————————————————————
+#  Starter deck builder
+# ——————————————————————————————
+
+## Build a starter deck: all wuxue cards that either have no weapon requirement
+## or match [param weapon]. Returns [Array[Card]].
+func _build_starter_deck(weapon: WeaponCardData) -> Array[Card]:
+	var all_wuxue: Array[BaseCardData] = DataLoader.get_cards_by_type("wuxue")
+	var deck: Array[Card] = []
+	for data in all_wuxue:
+		var fc: FightCardData = data as FightCardData
+		if fc == null:
+			continue
+		if fc.weapon == "" or (weapon and fc.weapon == weapon.weapon):
+			deck.append(Card.new(data, Card.Owner.PLAYER))
+	# Shuffle and return
+	deck.shuffle()
+	return deck

@@ -1,0 +1,11 @@
+# Godot 4.x .gitignore
+.godot/
+*.uid
+*.import
+*.translation
+export/
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db

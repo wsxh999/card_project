@@ -1,0 +1,279 @@
+[gd_scene format=3 uid="uid://i67kswmp7jkb"]
+
+[ext_resource type="Script" uid="uid://j7whh2gk3bq5" path="res://scripts/controller/battle_controller.gd" id="1_th188"]
+[ext_resource type="Script" uid="uid://b4yr1y16lyemd" path="res://scenes/battle_ui.gd" id="2_p1qf1"]
+[ext_resource type="PackedScene" uid="uid://d143dpgqoov5h" path="res://scenes/card_slot.tscn" id="3_p1qf1"]
+[ext_resource type="Script" uid="uid://d2bg8sucje3g5" path="res://scenes/battle_starter.gd" id="4_a12nh"]
+
+[node name="BattleScene" type="Control" unique_id=1248934893]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="BattleController" type="Node" parent="." unique_id=1231624953]
+script = ExtResource("1_th188")
+
+[node name="BattleUI" type="Control" parent="." unique_id=1719382670]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_p1qf1")
+
+[node name="TopPanel" type="Panel" parent="BattleUI" unique_id=1741215817]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -600.0
+offset_top = -300.0
+offset_right = 600.0
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="EnemyBars" type="VBoxContainer" parent="BattleUI/TopPanel" unique_id=2018367528]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -150.0
+offset_top = 10.0
+offset_right = 150.0
+offset_bottom = 110.0
+grow_horizontal = 2
+
+[node name="HPBar" type="ProgressBar" parent="BattleUI/TopPanel/EnemyBars" unique_id=160249961]
+layout_mode = 2
+
+[node name="HPLabel" type="Label" parent="BattleUI/TopPanel/EnemyBars/HPBar" unique_id=606650661]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 23.0
+
+[node name="AngerLabel" type="Label" parent="BattleUI/TopPanel/EnemyBars" unique_id=832887657]
+layout_mode = 2
+
+[node name="InnerLabel" type="Label" parent="BattleUI/TopPanel/EnemyBars" unique_id=1813766565]
+layout_mode = 2
+
+[node name="PlayerBars" type="VBoxContainer" parent="BattleUI/TopPanel" unique_id=590730152]
+layout_mode = 0
+offset_left = 450.0
+offset_top = 490.0
+offset_right = 750.0
+offset_bottom = 590.0
+
+[node name="InnerLabel" type="Label" parent="BattleUI/TopPanel/PlayerBars" unique_id=575237071]
+layout_mode = 2
+
+[node name="AngerLabel" type="Label" parent="BattleUI/TopPanel/PlayerBars" unique_id=1141200040]
+layout_mode = 2
+
+[node name="HPBar" type="ProgressBar" parent="BattleUI/TopPanel/PlayerBars" unique_id=1533982002]
+layout_mode = 2
+
+[node name="HPLabel" type="Label" parent="BattleUI/TopPanel/PlayerBars/HPBar" unique_id=2079262943]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 23.0
+
+[node name="DistanceLabel" type="Label" parent="BattleUI/TopPanel" unique_id=708351425]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -40.0
+offset_top = -15.0
+offset_right = 40.0
+offset_bottom = 15.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="TurnLabel" type="Label" parent="BattleUI/TopPanel" unique_id=1566985608]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -40.0
+offset_top = -15.0
+offset_right = 40.0
+offset_bottom = 15.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="EnemySlots" type="HBoxContainer" parent="BattleUI" unique_id=166245251]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -299.0
+offset_top = -130.0
+offset_right = 301.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Slot0" parent="BattleUI/EnemySlots" unique_id=1718576237 instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot1" parent="BattleUI/EnemySlots" unique_id=565641841 instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot2" parent="BattleUI/EnemySlots" unique_id=1921135734 instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot3" parent="BattleUI/EnemySlots" unique_id=670588487 instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="PlayerSlots" type="HBoxContainer" parent="BattleUI" unique_id=2058362328]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = 10.0
+offset_right = 300.0
+offset_bottom = 130.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Slot0" parent="BattleUI/PlayerSlots" unique_id=63342304 instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot1" parent="BattleUI/PlayerSlots" unique_id=1397067675 instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot2" parent="BattleUI/PlayerSlots" unique_id=1204065069 instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot3" parent="BattleUI/PlayerSlots" unique_id=467943183 instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="HandArea" type="ScrollContainer" parent="BattleUI" unique_id=102595287]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -640.0
+offset_top = 140.0
+offset_right = 640.0
+offset_bottom = 320.0
+grow_horizontal = 2
+grow_vertical = 2
+horizontal_scroll_mode = 1
+follow_focus = false
+
+[node name="HandContainer" type="HBoxContainer" parent="BattleUI/HandArea" unique_id=1901959696]
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="EquipmentPanel" type="Panel" parent="BattleUI" unique_id=545177243]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -140.0
+offset_right = 200.0
+offset_bottom = 140.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="BattleUI/EquipmentPanel" unique_id=1049520611]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="WeaponOption" type="OptionButton" parent="BattleUI/EquipmentPanel/VBox" unique_id=1567695549]
+custom_minimum_size = Vector2(360, 40)
+layout_mode = 2
+
+[node name="NeigongOption" type="OptionButton" parent="BattleUI/EquipmentPanel/VBox" unique_id=1486412487]
+custom_minimum_size = Vector2(360, 40)
+layout_mode = 2
+
+[node name="QinggongOption" type="OptionButton" parent="BattleUI/EquipmentPanel/VBox" unique_id=816472685]
+custom_minimum_size = Vector2(360, 40)
+layout_mode = 2
+
+[node name="ConfirmBtn" type="Button" parent="BattleUI/EquipmentPanel/VBox" unique_id=630608441]
+custom_minimum_size = Vector2(360, 40)
+layout_mode = 2
+text = "确认"
+
+[node name="QinggongPanel" type="Panel" parent="BattleUI" unique_id=2033817982]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="PullBtn" type="Button" parent="BattleUI/QinggongPanel" unique_id=699491462]
+layout_mode = 0
+offset_right = 8.0
+offset_bottom = 8.0
+
+[node name="PushBtn" type="Button" parent="BattleUI/QinggongPanel" unique_id=96762536]
+layout_mode = 0
+offset_right = 8.0
+offset_bottom = 8.0
+
+[node name="ControlsPanel" type="Panel" parent="BattleUI" unique_id=342059457]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="ConfirmBtn" type="Button" parent="BattleUI/ControlsPanel" unique_id=304136500]
+layout_mode = 0
+offset_right = 8.0
+offset_bottom = 8.0
+
+[node name="PopupContainer" type="Control" parent="BattleUI" unique_id=80066706]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="ResultOverlay" type="Panel" parent="BattleUI" unique_id=516970081]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="ResultLabel" type="Label" parent="BattleUI/ResultOverlay" unique_id=205373096]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 23.0
+
+[node name="RestartBtn" type="Button" parent="BattleUI/ResultOverlay" unique_id=900412197]
+layout_mode = 0
+offset_right = 8.0
+offset_bottom = 8.0
+
+[node name="BattleStarter" type="Node" parent="." unique_id=340614638]
+script = ExtResource("4_a12nh")

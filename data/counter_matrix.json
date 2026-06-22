@@ -1,0 +1,20 @@
+{
+  "matrix": {
+    "伤_vs_破": { "player_mult": 2.0, "enemy_mult": 0.0 },
+    "伤_vs_挡": { "player_mult": 0.5, "enemy_mult": 1.0 },
+    "伤_vs_伤": { "player_mult": 1.0, "enemy_mult": 1.0 },
+    "伤_vs_神": { "player_mult": 1.0, "enemy_mult": 1.0 },
+    "破_vs_挡": { "player_mult": 2.0, "enemy_mult": 0.0 },
+    "破_vs_伤": { "player_mult": 0.0, "enemy_mult": 2.0 },
+    "破_vs_破": { "player_mult": 1.0, "enemy_mult": 1.0 },
+    "破_vs_神": { "player_mult": 1.0, "enemy_mult": 1.0 },
+    "挡_vs_伤": { "player_mult": 1.0, "enemy_mult": 0.5 },
+    "挡_vs_破": { "player_mult": 0.0, "enemy_mult": 2.0 },
+    "挡_vs_挡": { "player_mult": 1.0, "enemy_mult": 1.0 },
+    "挡_vs_神": { "player_mult": 1.0, "enemy_mult": 1.0 },
+    "神_vs_伤": { "player_mult": 1.0, "enemy_mult": 1.0 },
+    "神_vs_破": { "player_mult": 1.0, "enemy_mult": 1.0 },
+    "神_vs_挡": { "player_mult": 1.0, "enemy_mult": 1.0 },
+    "神_vs_神": { "player_mult": 1.0, "enemy_mult": 1.0 }
+  }
+}

@@ -1,0 +1,234 @@
+[gd_scene format=3 uid="uid://cplug02"]
+
+[ext_resource type="Script" path="res://addons/card_generator/editor/card_plugin_ui.gd" id="1_script"]
+
+[node name="CardPluginUI" type="Control" node_paths=PackedStringArray("tab_container")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="TabContainer" type="TabContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+current_tab = 0
+
+[node name="武学" type="VBoxContainer" parent="TabContainer"]
+layout_mode = 2
+
+[node name="TopBar" type="HBoxContainer" parent="TabContainer/武学"]
+layout_mode = 2
+
+[node name="CSVLabel" type="Label" parent="TabContainer/武学/TopBar"]
+layout_mode = 2
+text = "CSV:"
+
+[node name="PathInput" type="LineEdit" parent="TabContainer/武学/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "res://card_wuxue.csv"
+
+[node name="LoadBtn" type="Button" parent="TabContainer/武学/TopBar"]
+layout_mode = 2
+text = "加载"
+
+[node name="StatsLabel" type="Label" parent="TabContainer/武学/TopBar"]
+layout_mode = 2
+text = "卡片数: 0"
+
+[node name="FilterRow" type="HBoxContainer" parent="TabContainer/武学"]
+layout_mode = 2
+
+[node name="FilterContainer" type="HFlowContainer" parent="TabContainer/武学/FilterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SearchBtn" type="Button" parent="TabContainer/武学/FilterRow"]
+layout_mode = 2
+text = "搜索"
+
+[node name="ResultList" type="ItemList" parent="TabContainer/武学"]
+layout_mode = 2
+size_flags_vertical = 3
+allow_reselect = true
+select_mode = 2
+
+[node name="BottomBar" type="HBoxContainer" parent="TabContainer/武学"]
+layout_mode = 2
+
+[node name="CountLabel" type="Label" parent="TabContainer/武学/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "显示: 0"
+
+[node name="RandomCountLabel" type="Label" parent="TabContainer/武学/BottomBar"]
+layout_mode = 2
+text = "随机数量:"
+
+[node name="RandomCount" type="SpinBox" parent="TabContainer/武学/BottomBar"]
+layout_mode = 2
+min_value = 1.0
+max_value = 999.0
+value = 1.0
+custom_minimum_size = Vector2(60, 0)
+
+[node name="RandomBtn" type="Button" parent="TabContainer/武学/BottomBar"]
+layout_mode = 2
+text = "随机"
+
+[node name="GenSelectedBtn" type="Button" parent="TabContainer/武学/BottomBar"]
+layout_mode = 2
+text = "导出选中"
+
+[node name="GenAllBtn" type="Button" parent="TabContainer/武学/BottomBar"]
+layout_mode = 2
+text = "导出全部"
+
+[node name="内功" type="VBoxContainer" parent="TabContainer"]
+layout_mode = 2
+
+[node name="TopBar" type="HBoxContainer" parent="TabContainer/内功"]
+layout_mode = 2
+
+[node name="CSVLabel" type="Label" parent="TabContainer/内功/TopBar"]
+layout_mode = 2
+text = "CSV:"
+
+[node name="PathInput" type="LineEdit" parent="TabContainer/内功/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "res://card_neigong.csv"
+
+[node name="LoadBtn" type="Button" parent="TabContainer/内功/TopBar"]
+layout_mode = 2
+text = "加载"
+
+[node name="StatsLabel" type="Label" parent="TabContainer/内功/TopBar"]
+layout_mode = 2
+text = "卡片数: 0"
+
+[node name="FilterRow" type="HBoxContainer" parent="TabContainer/内功"]
+layout_mode = 2
+
+[node name="FilterContainer" type="HFlowContainer" parent="TabContainer/内功/FilterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SearchBtn" type="Button" parent="TabContainer/内功/FilterRow"]
+layout_mode = 2
+text = "搜索"
+
+[node name="ResultList" type="ItemList" parent="TabContainer/内功"]
+layout_mode = 2
+size_flags_vertical = 3
+allow_reselect = true
+select_mode = 2
+
+[node name="BottomBar" type="HBoxContainer" parent="TabContainer/内功"]
+layout_mode = 2
+
+[node name="CountLabel" type="Label" parent="TabContainer/内功/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "显示: 0"
+
+[node name="RandomCountLabel" type="Label" parent="TabContainer/内功/BottomBar"]
+layout_mode = 2
+text = "随机数量:"
+
+[node name="RandomCount" type="SpinBox" parent="TabContainer/内功/BottomBar"]
+layout_mode = 2
+min_value = 1.0
+max_value = 999.0
+value = 1.0
+custom_minimum_size = Vector2(60, 0)
+
+[node name="RandomBtn" type="Button" parent="TabContainer/内功/BottomBar"]
+layout_mode = 2
+text = "随机"
+
+[node name="GenSelectedBtn" type="Button" parent="TabContainer/内功/BottomBar"]
+layout_mode = 2
+text = "导出选中"
+
+[node name="GenAllBtn" type="Button" parent="TabContainer/内功/BottomBar"]
+layout_mode = 2
+text = "导出全部"
+
+[node name="武器" type="VBoxContainer" parent="TabContainer"]
+layout_mode = 2
+
+[node name="TopBar" type="HBoxContainer" parent="TabContainer/武器"]
+layout_mode = 2
+
+[node name="CSVLabel" type="Label" parent="TabContainer/武器/TopBar"]
+layout_mode = 2
+text = "CSV:"
+
+[node name="PathInput" type="LineEdit" parent="TabContainer/武器/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "res://card_wuqi.csv"
+
+[node name="LoadBtn" type="Button" parent="TabContainer/武器/TopBar"]
+layout_mode = 2
+text = "加载"
+
+[node name="StatsLabel" type="Label" parent="TabContainer/武器/TopBar"]
+layout_mode = 2
+text = "卡片数: 0"
+
+[node name="FilterRow" type="HBoxContainer" parent="TabContainer/武器"]
+layout_mode = 2
+
+[node name="FilterContainer" type="HFlowContainer" parent="TabContainer/武器/FilterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SearchBtn" type="Button" parent="TabContainer/武器/FilterRow"]
+layout_mode = 2
+text = "搜索"
+
+[node name="ResultList" type="ItemList" parent="TabContainer/武器"]
+layout_mode = 2
+size_flags_vertical = 3
+allow_reselect = true
+select_mode = 2
+
+[node name="BottomBar" type="HBoxContainer" parent="TabContainer/武器"]
+layout_mode = 2
+
+[node name="CountLabel" type="Label" parent="TabContainer/武器/BottomBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "显示: 0"
+
+[node name="RandomCountLabel" type="Label" parent="TabContainer/武器/BottomBar"]
+layout_mode = 2
+text = "随机数量:"
+
+[node name="RandomCount" type="SpinBox" parent="TabContainer/武器/BottomBar"]
+layout_mode = 2
+min_value = 1.0
+max_value = 999.0
+value = 1.0
+custom_minimum_size = Vector2(60, 0)
+
+[node name="RandomBtn" type="Button" parent="TabContainer/武器/BottomBar"]
+layout_mode = 2
+text = "随机"
+
+[node name="GenSelectedBtn" type="Button" parent="TabContainer/武器/BottomBar"]
+layout_mode = 2
+text = "导出选中"
+
+[node name="GenAllBtn" type="Button" parent="TabContainer/武器/BottomBar"]
+layout_mode = 2
+text = "导出全部"

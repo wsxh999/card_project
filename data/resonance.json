@@ -1,0 +1,7 @@
+{
+  "resonance": {
+    "乾阳_乾阳": { "damage_bonus": 0.15, "crit_bonus": 0.05, "description": "乾阳共鸣：攻击卡伤害+15%，暴击率+5%" },
+    "坤阴_坤阴": { "defense_bonus": 0.15, "inner_regen": 1, "description": "坤阴共鸣：防御卡免伤+15%，每回合回复1内力" },
+    "混元_混元": { "cost_reduction": 1, "qi_boost": 0.30, "description": "混元共鸣：所有卡牌内力消耗-1，神卡效果+30%" }
+  }
+}

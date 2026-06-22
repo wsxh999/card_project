@@ -1,0 +1,211 @@
+class_name CardUI extends Control
+
+## Single-card display component. Works with any [Card] runtime wrapper.
+##
+## Renders card name, type, stats, cooldown overlay, and weapon-mismatch
+## indicator. Emits [signal card_hovered] for the character-display panel
+## and [signal card_clicked] for hand → slot selection.
+##
+## Card type colours per GDD §2.7:
+##   伤=red 破=orange 挡=blue 神=purple 武器=gold 轻功=cyan 内功=yellow
+
+signal card_hovered(card: Card)
+signal card_unhovered(card: Card)
+signal card_clicked(card: Card)
+
+# ——— colour constants (GDD §2.7) ———
+const COLOR_WOUND   := Color(1.0, 0.2, 0.2)  # 伤 red
+const COLOR_BREAK   := Color(1.0, 0.6, 0.0)  # 破 orange
+const COLOR_BLOCK   := Color(0.2, 0.5, 1.0)  # 挡 blue
+const COLOR_QI      := Color(0.6, 0.3, 1.0)  # 神 purple
+const COLOR_WEAPON  := Color(0.9, 0.7, 0.1)  # 武器 gold
+const COLOR_QINGGONG:= Color(0.1, 0.8, 0.7)  # 轻功 cyan
+const COLOR_NEIGONG := Color(1.0, 0.8, 0.2)  # 内功 yellow
+
+# ——— node references (set in scene) ———
+@onready var card_bg: Panel        = $CardBG
+@onready var type_badge: ColorRect = $TypeBadge
+@onready var name_label: Label     = $NameLabel
+@onready var damage_label: Label   = $DamageLabel
+@onready var defense_label: Label  = $DefenseLabel
+@onready var cost_label: Label     = $CostLabel
+@onready var cd_overlay: ColorRect = $CDOverlay
+@onready var cd_label: Label       = $CDLabel
+@onready var banned_mark: Label    = $BannedMark  # "禁" indicator
+
+# ——— state ———
+var card: Card = null
+var is_selected: bool = false
+var equipped_weapon: WeaponCardData = null  # for weapon-mismatch check
+
+
+func _ready() -> void:
+	_connect_mouse_signals()
+	_refresh_display()
+
+
+# ——————————————————————————————
+#  Public API
+# ——————————————————————————————
+
+## Bind a [Card] to this UI element and refresh visuals.
+func set_card(p_card: Card) -> void:
+	if card:
+		_disconnect_card_signals()
+	card = p_card
+	_refresh_display()
+
+
+## Set the player's equipped weapon for mismatch checking.
+func set_equipped_weapon(weapon: WeaponCardData) -> void:
+	equipped_weapon = weapon
+	_refresh_display()
+
+
+## Set selected highlight on/off.
+func set_selected(selected: bool) -> void:
+	is_selected = selected
+	if card_bg:
+		var _sb: StyleBox = card_bg.get_theme_stylebox("panel") if card_bg else null
+		if selected:
+			modulate = Color(1.3, 1.3, 1.0, 1.0)  # slight yellow tint
+		else:
+			modulate = Color.WHITE
+
+
+# ——————————————————————————————
+#  Internal refresh
+# ——————————————————————————————
+
+func _refresh_display() -> void:
+	if card == null:
+		visible = false
+		return
+	visible = true
+
+	var data: BaseCardData = card.data
+
+	# Name
+	if name_label:
+		name_label.text = data.card_name
+
+	# Type badge color
+	var sub: String = card.get_sub_type()
+	var bg_color: Color = _get_card_color(data, sub)
+	if type_badge:
+		type_badge.color = bg_color
+
+	# Stats — varies by card type
+	_update_stats(data, sub)
+
+	# Cooldown overlay
+	_update_cooldown_overlay()
+
+	# Weapon mismatch
+	_update_banned_mark()
+
+
+func _get_card_color(data: BaseCardData, sub_type: String) -> Color:
+	if data is FightCardData:
+		match sub_type:
+			"伤": return COLOR_WOUND
+			"破": return COLOR_BREAK
+			"挡": return COLOR_BLOCK
+			"神": return COLOR_QI
+			_:    return COLOR_WOUND
+	if data is WeaponCardData:
+		return COLOR_WEAPON
+	if data is QinggongCardData:
+		return COLOR_QINGGONG
+	if data is NeigongCardData:
+		return COLOR_NEIGONG
+	return Color.GRAY
+
+
+func _update_stats(data: BaseCardData, _sub: String) -> void:
+	if data is FightCardData:
+		var fc: FightCardData = data as FightCardData
+		if damage_label:
+			damage_label.text = str(fc.damage)
+		if defense_label:
+			defense_label.text = str(fc.defense)
+		if cost_label:
+			if fc.cost_a > 0:
+				cost_label.text = "怒%d" % fc.cost_a
+			else:
+				cost_label.text = "内%d" % fc.cost_n
+	elif data is WeaponCardData:
+		var wc: WeaponCardData = data as WeaponCardData
+		if damage_label:
+			damage_label.text = str(wc.damage)
+		if defense_label:
+			defense_label.text = ""
+		if cost_label:
+			cost_label.text = "CD%d" % wc.cd
+	else:
+		if damage_label:
+			damage_label.text = ""
+		if defense_label:
+			defense_label.text = ""
+		if cost_label:
+			cost_label.text = ""
+
+
+func _update_cooldown_overlay() -> void:
+	if cd_overlay == null:
+		return
+	if card.current_cd > 0:
+		cd_overlay.visible = true
+		cd_overlay.modulate = Color(0.0, 0.0, 0.0, 0.5)
+		if cd_label:
+			cd_label.visible = true
+			cd_label.text = str(card.current_cd)
+	else:
+		cd_overlay.visible = false
+		if cd_label:
+			cd_label.visible = false
+
+
+func _update_banned_mark() -> void:
+	if banned_mark == null:
+		return
+	if card.data is FightCardData:
+		var fc: FightCardData = card.data as FightCardData
+		if fc.weapon != "" and equipped_weapon != null and equipped_weapon.weapon != fc.weapon:
+			banned_mark.visible = true
+			banned_mark.text = "禁"
+			return
+	banned_mark.visible = false
+
+
+# ——————————————————————————————
+#  Mouse signals
+# ——————————————————————————————
+
+func _connect_mouse_signals() -> void:
+	if not mouse_entered.is_connected(_on_mouse_entered):
+		mouse_entered.connect(_on_mouse_entered)
+	if not mouse_exited.is_connected(_on_mouse_exited):
+		mouse_exited.connect(_on_mouse_exited)
+	if not gui_input.is_connected(_on_gui_input):
+		gui_input.connect(_on_gui_input)
+
+
+func _disconnect_card_signals() -> void:
+	pass  # Card is a RefCounted; no signals to disconnect
+
+
+func _on_mouse_entered() -> void:
+	if card:
+		card_hovered.emit(card)
+
+
+func _on_mouse_exited() -> void:
+	if card:
+		card_unhovered.emit(card)
+
+
+func _on_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if card:
+			card_clicked.emit(card)
