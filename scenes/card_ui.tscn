@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://1vwroofxftyd"]
 
-[ext_resource type="Script" uid="uid://dvl42agqvmi63" path="res://scenes/card_ui.gd" id="1_5x102"]
+[ext_resource type="Script" uid="uid://bqrybbpkw47dl" path="res://scenes/card_ui.gd" id="1_5x102"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_select"]
 content_margin_left = 0.0

@@ -1,9 +1,9 @@
 [gd_scene format=3 uid="uid://i67kswmp7jkb"]
 
-[ext_resource type="Script" uid="uid://j7whh2gk3bq5" path="res://scripts/controller/battle_controller.gd" id="1_th188"]
-[ext_resource type="Script" uid="uid://b4yr1y16lyemd" path="res://scenes/battle_ui.gd" id="2_p1qf1"]
+[ext_resource type="Script" uid="uid://5llg78n061a5" path="res://scripts/controller/battle_controller.gd" id="1_th188"]
+[ext_resource type="Script" uid="uid://djt5c625quki3" path="res://scenes/battle_ui.gd" id="2_p1qf1"]
 [ext_resource type="PackedScene" uid="uid://d143dpgqoov5h" path="res://scenes/card_slot.tscn" id="3_p1qf1"]
-[ext_resource type="Script" uid="uid://d2bg8sucje3g5" path="res://scenes/battle_starter.gd" id="4_a12nh"]
+[ext_resource type="Script" uid="uid://7by3tueeweyc" path="res://scenes/battle_starter.gd" id="4_a12nh"]
 
 [node name="BattleScene" type="Control" unique_id=1248934893]
 layout_mode = 3

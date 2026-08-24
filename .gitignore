@@ -1,6 +1,5 @@
 # Godot 4.x .gitignore
 .godot/
-*.uid
 *.import
 *.translation
 export/
