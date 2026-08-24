@@ -24,7 +24,7 @@ var max_hp: int = 50
 var inner: int = 3
 var max_inner: int = 3
 var anger: int = 0
-var max_anger: int = 5
+var max_anger: int = 10       ## 怒气上限（初始 10，内功每增一级 +10）
 
 # ——— card zones ———
 var deck: Array[Card] = []
@@ -66,6 +66,7 @@ func init_from_template(hp_val: int, max_hp_val: int, inner_val: int, max_inner_
 		equipped_weapon = weapon
 	if neigong:
 		equipped_neigong = neigong
+		max_anger = max(10, 10 * neigong.gradation)  ## 怒气上限与内功等级（gradation）挂钩
 
 
 func init_deck(cards: Array[Card], initial_draw: int = -1) -> void:
@@ -167,11 +168,6 @@ func tick_status_effects() -> void:
 
 func add_status_effect(type: String, value: float, duration: int) -> void:
 	status_effects.append({ "type": type, "value": value, "duration": duration })
-
-
-func decay_anger() -> void:
-	anger = int(float(anger) / 2.0)
-	stat_changed.emit()
 
 
 func is_dead() -> bool:

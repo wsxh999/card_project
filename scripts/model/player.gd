@@ -15,7 +15,7 @@ var max_hp: int = 100
 var inner: int = 3           ## 当前内力
 var max_inner: int = 3        ## 最大内力（由内功决定）
 var anger: int = 0            ## 怒气
-var max_anger: int = 5        ## 怒气上限
+var max_anger: int = 10       ## 怒气上限（初始 10，内功每增一级 +10）
 
 # ——— card zones ———
 var deck: Array[Card] = []       ## 抽牌堆
@@ -61,6 +61,7 @@ func equip_neigong(neigong: NeigongCardData) -> void:
 	equipped_neigong = neigong
 	max_hp = 100 + neigong.health
 	max_inner = neigong.neili
+	max_anger = max(10, 10 * neigong.gradation)  ## 怒气上限与内功等级（gradation）挂钩
 	max_hand_size = neigong.cpsx
 	equipment_changed.emit()
 
@@ -208,12 +209,6 @@ func tick_status_effects() -> void:
 ## Add a status effect (e.g. poison).
 func add_status_effect(type: String, value: float, duration: int) -> void:
 	status_effects.append({ "type": type, "value": value, "duration": duration })
-
-
-## Decay anger by half at turn end (向下取整).
-func decay_anger() -> void:
-	anger = int(float(anger) / 2.0)
-	stat_changed.emit()
 
 
 ## Check combat-end conditions.

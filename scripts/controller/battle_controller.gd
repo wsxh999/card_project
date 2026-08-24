@@ -259,16 +259,31 @@ func _phase_4_settlement() -> void:
 		# Apply damage
 		if sr.get_enemy_damage_int() > 0:
 			enemy.take_damage(sr.get_enemy_damage_int())
-			# 怒气获取：受击 +1怒 + 攻击段数修正
-			if sr.player_card != null:
-				var extra_anger: int = sr.player_card.get_attack_count() - 1
-				enemy.gain_anger(1 + extra_anger)
 
 		if sr.get_player_damage_int() > 0:
 			player.take_damage(sr.get_player_damage_int())
-			if sr.enemy_card != null:
-				var extra_anger: int = sr.enemy_card.get_attack_count() - 1
-				player.gain_anger(1 + extra_anger)
+
+		# ——— 怒气获取（距离无效 is_distance_invalid 的结算不触发任何怒气）———
+		if not sr.is_distance_invalid:
+			# 攻击方造成伤害 +1
+			if sr.get_enemy_damage_int() > 0:
+				player.gain_anger(1)   # 玩家打中敌方
+			if sr.get_player_damage_int() > 0:
+				enemy.gain_anger(1)    # 敌方打中玩家
+
+			# 受击方 +2
+			if sr.get_enemy_damage_int() > 0:
+				enemy.gain_anger(2)    # 敌方受击
+			if sr.get_player_damage_int() > 0:
+				player.gain_anger(2)   # 玩家受击
+
+			# 格挡成功 +4：本方打挡卡且对方打出攻击卡（伤/破）→ 本方格挡成功
+			var p_sub: String = sr.player_card.get_sub_type() if sr.player_card != null else ""
+			var e_sub: String = sr.enemy_card.get_sub_type() if sr.enemy_card != null else ""
+			if p_sub == "挡" and e_sub in ["伤", "破"]:
+				player.gain_anger(4)   # 玩家格挡成功
+			elif e_sub == "挡" and p_sub in ["伤", "破"]:
+				enemy.gain_anger(4)    # 敌方格挡成功
 
 		# Record enemy card types for AI memory (counter-prediction)
 		if sr.player_card != null:
@@ -303,9 +318,7 @@ func _phase_6_turn_end() -> void:
 	# 移除过期 Buff (status effects already ticked in phase 1)
 	# Future: additional buff expiry
 
-	# 怒气衰减（每回合结束减半，向下取整）
-	player.decay_anger()
-	enemy.decay_anger()
+	# 怒气不再每回合衰减（怒气随战斗积累）
 
 	# Draw cards for next turn
 	player.draw_cards(1)
