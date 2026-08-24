@@ -9,3 +9,8 @@ export/
 # OS files
 .DS_Store
 Thumbs.db
+
+# 本机专用配置（合作开发时各自配置）
+.claude/
+.mcp.json
+.codegraph/

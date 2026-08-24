@@ -23,7 +23,6 @@ signal turn_started(turn_number: int)
 signal enemy_card_revealed(index: int, card: Card)
 signal all_enemy_cards_revealed
 signal player_response_phase_started
-signal player_qinggong_direction_chosen(direction: String)  # "pull" / "push"
 signal player_cards_confirmed
 signal settlement_complete(results: Array)
 signal animations_complete
@@ -200,7 +199,26 @@ func _phase_3_player_response() -> void:
 ## [param cards] — the cards the player chose to play this turn.
 ## [param qinggong_direction] — "pull" (拉近) or "push" (拉远), or "" for none.
 func confirm_player_cards(cards: Array[Card], qinggong_direction: String = "") -> void:
-	player_played_cards = cards.duplicate()
+	# 每回合最多出 max_cards_per_turn 张牌（当前=4，对应4个槽位），防御性截断
+	var to_play: Array[Card] = cards
+	if to_play.size() > player.max_cards_per_turn:
+		to_play = to_play.slice(0, player.max_cards_per_turn)
+
+	# 防御性资源校验：多张牌总消耗不能超过当前值，否则取消出牌
+	var need_inner: int = 0
+	var need_anger: int = 0
+	for card in to_play:
+		if card.data is FightCardData:
+			var fc: FightCardData = card.data as FightCardData
+			if fc.cost_n > 0:
+				need_inner += fc.cost_n
+			if fc.cost_a > 0:
+				need_anger += fc.cost_a
+	if need_inner > player.inner or need_anger > player.anger:
+		push_warning("BattleController.confirm_player_cards: 资源不足，取消出牌")
+		return
+
+	player_played_cards = to_play.duplicate()
 
 	# Apply qinggong direction change
 	if qinggong_direction != "" and player.equipped_qinggong != null:
@@ -213,7 +231,7 @@ func confirm_player_cards(cards: Array[Card], qinggong_direction: String = "") -
 		distance_changed.emit(current_distance)
 
 	# Deduct resources for each played card
-	for card in cards:
+	for card in to_play:
 		if card.data is FightCardData:
 			var fc: FightCardData = card.data as FightCardData
 			if fc.cost_n > 0:

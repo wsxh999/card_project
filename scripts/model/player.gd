@@ -33,7 +33,7 @@ var max_meridian_slots: int = 1
 
 # ——— hand / draw limits (affected by neigong cpsx) ———
 var max_hand_size: int = 5
-var max_cards_per_turn: int = 1
+var max_cards_per_turn: int = 4  ## 每回合最多出牌数（对齐 UI 4 个出牌槽）
 
 # ——— status effects ———
 ## Each entry: { type: String, value: float, duration: int }

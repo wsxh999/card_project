@@ -32,6 +32,7 @@ const COLOR_NEIGONG := Color(1.0, 0.8, 0.2)  # 内功 yellow
 @onready var cd_overlay: ColorRect = $CDOverlay
 @onready var cd_label: Label       = $CDLabel
 @onready var banned_mark: Label    = $BannedMark  # "禁" indicator
+@onready var select_border: Panel  = $SelectBorder
 
 # ——— state ———
 var card: Card = null
@@ -63,14 +64,21 @@ func set_equipped_weapon(weapon: WeaponCardData) -> void:
 
 
 ## Set selected highlight on/off.
+## Uses a gold border — an independent visual channel from [method set_used],
+## so a selected card can never be grayed out by the "used" state.
 func set_selected(selected: bool) -> void:
 	is_selected = selected
-	if card_bg:
-		var _sb: StyleBox = card_bg.get_theme_stylebox("panel") if card_bg else null
-		if selected:
-			modulate = Color(1.3, 1.3, 1.0, 1.0)  # slight yellow tint
-		else:
-			modulate = Color.WHITE
+	if select_border:
+		select_border.visible = selected
+
+
+## Mark this card as already placed in a slot (grayed out, cannot be re-selected).
+## Uses modulate only, so it never touches the selection border.
+func set_used(used: bool) -> void:
+	if used:
+		modulate = Color(0.55, 0.55, 0.55, 0.9)
+	else:
+		modulate = Color.WHITE
 
 
 # ——————————————————————————————

@@ -3,18 +3,16 @@ class_name BattleUI extends Control
 ## Main battle UI — connects to [BattleController] signals and drives all
 ## on-screen battle presentation (GDD §1.3.2 layout).
 ##
-## Layout (top → bottom):
-##   ┌──────────────────────────────┐
-##   │  Enemy HP / Inner / Anger     │
-##   │  Player HP / Inner / Anger    │
-##   │  Distance display             │
-##   │  Enemy slots ─ Player slots   │ ← count auto-detected from scene
-##   ├──────────────────────────────┤
-##   │  Hand area (scrollable)       │
-##   ├──────────────┬───────────────┤
-##   │  Character   │  Battle log    │
-##   │  display     │                │
-##   └──────────────┴───────────────┘
+## Layout (1280×720 viewport):
+##   ┌──────────────────────────────────────────┐
+##   │ Enemy bars │ Distance / Turn │ Player bars│ ← TopPanel HUD (0-110)
+##   ├────────┬──────────────────────┬──────────┤
+##   │ Char   │ Enemy slots (row 1)  │ Battle   │
+##   │ info   │ Player slots (row 2) │ log      │
+##   ├────────┴──────────────────────┴──────────┤
+##   │  Hand area (scrollable)      │ 确认/轻功 │
+##   └──────────────────────────────────────────┘
+## Slot count is auto-detected from scene children.
 ##
 ## All game logic lives in BattleController; this file does display + input
 ## forwarding only.
@@ -81,6 +79,7 @@ signal card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapo
 # ——————————————————————————————
 
 @onready var confirm_cards_btn: Button     = $ControlsPanel/ConfirmBtn
+@onready var controls_panel: Panel         = $ControlsPanel
 @onready var turn_label: Label             = $TopPanel/TurnLabel
 
 # ——————————————————————————————
@@ -98,10 +97,16 @@ signal card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapo
 @onready var result_restart_btn: Button    = $ResultOverlay/RestartBtn
 
 # ——————————————————————————————
+#  Battle log / character display
+# ——————————————————————————————
+
+@onready var battle_log: RichTextLabel     = $BattleLog/LogText
+@onready var character_detail: Label       = $CharacterDisplay/DetailLabel
+
+# ——————————————————————————————
 #  State
 # ——————————————————————————————
 
-var selected_hand_card: Card = null          ## Card the player clicked in hand
 var selected_qinggong_dir: String = ""        ## "pull" / "push" / ""
 var available_weapons: Array[WeaponCardData] = []
 var available_neigongs: Array[NeigongCardData] = []
@@ -156,7 +161,7 @@ func _collect_slot_references() -> void:
 					es.slot_index = i
 					es.slot_type = CardSlot.SlotType.ENEMY
 					if not es._slot_clicked.is_connected(_on_enemy_slot_clicked):
-						es._slot_clicked.connect(_on_enemy_slot_clicked.bind(i))
+						es._slot_clicked.connect(_on_enemy_slot_clicked)
 					enemy_slots.append(es)
 					i += 1
 	else:
@@ -173,7 +178,7 @@ func _collect_slot_references() -> void:
 					ps.slot_index = i
 					ps.slot_type = CardSlot.SlotType.PLAYER
 					if not ps._slot_clicked.is_connected(_on_player_slot_clicked):
-						ps._slot_clicked.connect(_on_player_slot_clicked.bind(i))
+						ps._slot_clicked.connect(_on_player_slot_clicked)
 					player_slots.append(ps)
 					i += 1
 	else:
@@ -187,6 +192,8 @@ func _set_initial_visibility() -> void:
 		equipment_panel.visible = false
 	if qinggong_panel:
 		qinggong_panel.visible = false
+	if controls_panel:
+		controls_panel.visible = false
 	if confirm_cards_btn:
 		confirm_cards_btn.visible = false
 	if result_overlay:
@@ -295,6 +302,10 @@ func _connect_ui_signals() -> void:
 	if result_restart_btn and not result_restart_btn.pressed.is_connected(_on_restart):
 		result_restart_btn.pressed.connect(_on_restart)
 
+	# Character display (card hover detail)
+	if not card_hovered_for_display.is_connected(_on_card_hovered_for_display):
+		card_hovered_for_display.connect(_on_card_hovered_for_display)
+
 
 # ——————————————————————————————
 #  Signal handlers — BattleController
@@ -302,6 +313,16 @@ func _connect_ui_signals() -> void:
 
 func _on_battle_started() -> void:
 	_refresh_resource_bars()
+	_log("战斗开始！")
+	# 连接手牌变化信号：出牌/抽牌后手牌 UI 自动刷新（否则打出的牌会一直留在手牌区）
+	if battle_controller and battle_controller.player:
+		if not battle_controller.player.hand_changed.is_connected(_on_player_hand_changed):
+			battle_controller.player.hand_changed.connect(_on_player_hand_changed)
+
+
+func _on_player_hand_changed() -> void:
+	_refresh_hand_display()
+	_refresh_placed_card_states()
 
 
 func _on_equipment_phase_started() -> void:
@@ -314,7 +335,6 @@ func _on_equipment_phase_started() -> void:
 
 
 func _on_turn_started(turn: int) -> void:
-	selected_hand_card = null
 	selected_qinggong_dir = ""
 	_refresh_resource_bars()
 	_refresh_hand_display()
@@ -323,13 +343,17 @@ func _on_turn_started(turn: int) -> void:
 		turn_label.text = "回合 %d" % (turn + 1)
 	if qinggong_panel:
 		qinggong_panel.visible = false
+	if controls_panel:
+		controls_panel.visible = false
 	if confirm_cards_btn:
 		confirm_cards_btn.visible = false
+	_log("\n[color=#ffe08a]—— 回合 %d ——[/color]" % (turn + 1))
 
 
 func _on_enemy_card_revealed(index: int, card: Card) -> void:
 	if index >= 0 and index < enemy_slots.size():
 		enemy_slots[index].place_card(card)
+	_log("[color=#ff6b6b]敌方出牌：%s[/color]" % card.data.card_name)
 
 
 func _on_all_enemy_cards_revealed() -> void:
@@ -346,18 +370,28 @@ func _on_player_response_phase_started() -> void:
 			qinggong_panel.visible = true
 
 	# Show confirm button
+	if controls_panel:
+		controls_panel.visible = true
 	if confirm_cards_btn:
 		confirm_cards_btn.visible = true
 
 
 func _on_settlement_complete(results: Array) -> void:
 	# results is Array[CounterSystem.SettlementResult]
+	var player_total: int = 0
+	var enemy_total: int = 0
+	var played_count: int = 0
 	for i in range(results.size()):
 		var sr = results[i]
 		if sr == null:
 			continue
 		var sr_typed: CounterSystem.SettlementResult = sr as CounterSystem.SettlementResult
+		player_total += sr_typed.get_player_damage_int()
+		enemy_total += sr_typed.get_enemy_damage_int()
+		if sr_typed.player_card != null:
+			played_count += 1
 		_show_damage_popup(i, sr_typed)
+	_log("本回合你打出 %d 张牌：造成 [color=#ffd166]%d[/color] 伤害，受到 [color=#ef476f]%d[/color] 伤害" % [played_count, player_total, enemy_total])
 	_refresh_resource_bars()
 
 	# Flash slots with counter color coding
@@ -378,10 +412,19 @@ func _on_battle_ended(winner: String) -> void:
 			"escape":
 				result_label.text = "脱离战斗"
 				result_label.modulate = Color.CYAN
+	if controls_panel:
+		controls_panel.visible = false
 	if confirm_cards_btn:
 		confirm_cards_btn.visible = false
 	if qinggong_panel:
 		qinggong_panel.visible = false
+	match winner:
+		"player":
+			_log("[color=#ffd166]🎉 胜利！[/color]")
+		"enemy":
+			_log("[color=#ef476f]💀 败北…[/color]")
+		"escape":
+			_log("[color=#4cc9f0]🏃 脱离战斗[/color]")
 
 
 func _on_distance_changed(new_distance: int) -> void:
@@ -439,18 +482,51 @@ func _on_qinggong_push() -> void:
 
 func _on_confirm_cards() -> void:
 	var cards_to_play: Array[Card] = []
+	var played_names: PackedStringArray = []
 	for slot in player_slots:
 		if slot.has_card():
 			cards_to_play.append(slot.filled_card)
+			played_names.append(slot.filled_card.data.card_name)
+
+	# 资源校验：多张牌总消耗（内力+怒气）不能超过当前值，否则阻止结算
+	var need_inner: int = 0
+	var need_anger: int = 0
+	for card in cards_to_play:
+		if card.data is FightCardData:
+			var fc: FightCardData = card.data as FightCardData
+			if fc.cost_n > 0:
+				need_inner += fc.cost_n
+			if fc.cost_a > 0:
+				need_anger += fc.cost_a
+	var player_ref: Player = battle_controller.player
+	if need_inner > player_ref.inner or need_anger > player_ref.anger:
+		if character_detail:
+			character_detail.text = "资源不足：需要 内力%d/怒气%d，当前 内力%d/怒气%d" % [
+				need_inner, need_anger, player_ref.inner, player_ref.anger]
+		_log("[color=#ef476f]资源不足，无法确认出牌！[/color]")
+		return
 
 	battle_controller.confirm_player_cards(cards_to_play, selected_qinggong_dir)
 
+	# Log played cards — 逐张带编号列出
+	if played_names.size() > 0:
+		var numbered: PackedStringArray = []
+		for i in played_names.size():
+			numbered.append("%s%s" % [_circled(i + 1), played_names[i]])
+		_log("[color=#7be495]你出牌：%s[/color]" % " ".join(numbered))
+
+	# 主动刷新手牌（打出的牌立即消失）并清空出牌槽
+	_refresh_hand_display()
+	_refresh_placed_card_states()
+	_clear_all_slots()
+
 	# Disable controls
+	if controls_panel:
+		controls_panel.visible = false
 	if confirm_cards_btn:
 		confirm_cards_btn.visible = false
 	if qinggong_panel:
 		qinggong_panel.visible = false
-	selected_hand_card = null
 
 
 func _on_restart() -> void:
@@ -458,23 +534,68 @@ func _on_restart() -> void:
 
 
 # ——————————————————————————————
+#  Battle log helpers
+# ——————————————————————————————
+
+func _log(msg: String) -> void:
+	if battle_log:
+		battle_log.append_text(msg + "\n")
+
+
+func _clear_log() -> void:
+	if battle_log:
+		battle_log.clear()
+
+
+## Circled number for log display (① ② ③ ④ …).
+func _circled(n: int) -> String:
+	match n:
+		1: return "①"
+		2: return "②"
+		3: return "③"
+		4: return "④"
+		_: return "%d." % n
+
+
+# ——————————————————————————————
+#  Character display — card hover detail
+# ——————————————————————————————
+
+func _on_card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapon: String, invincible: int, attack_range: String) -> void:
+	if character_detail == null:
+		return
+	if card_data == null:
+		character_detail.text = "悬停手牌查看卡牌详情"
+		return
+	var lines: PackedStringArray = []
+	lines.append("【%s】" % card_data.card_name)
+	if sub_type != "":
+		lines.append("类型：%s" % sub_type)
+	if weapon != "":
+		lines.append("适用武器：%s" % weapon)
+	if attack_range != "" and attack_range != "0":
+		lines.append("攻击距离：%s" % attack_range)
+	if invincible > 0:
+		lines.append("霸体状态：%d" % invincible)
+	var effect: String = card_data.effect_description
+	if effect != "" and effect != "/":
+		lines.append("效果：%s" % effect)
+	character_detail.text = "\n".join(lines)
+
+
+# ——————————————————————————————
 #  Slot interaction (card placement)
 # ——————————————————————————————
 
 func _on_player_slot_clicked(slot: CardSlot) -> void:
+	# 点已放牌的槽位 = 收回该牌回手牌（改主意的入口）；空槽位点击无操作
 	if slot.has_card():
-		# Remove card from slot, return to hand visual
 		slot.clear_slot()
 		_refresh_hand_display()
-	elif selected_hand_card != null:
-		slot.place_card(selected_hand_card)
-		slot.set_equipped_weapon(battle_controller.player.equipped_weapon)
-		# Deselect
-		_deselect_all_hand_cards()
-		selected_hand_card = null
+		_refresh_placed_card_states()
 
 
-func _on_enemy_slot_clicked(index: int) -> void:
+func _on_enemy_slot_clicked(_slot: CardSlot) -> void:
 	pass  # Enemy slots are read-only
 
 
@@ -486,8 +607,11 @@ func _refresh_hand_display() -> void:
 	if hand_container == null:
 		return
 
-	# Clear existing
+	# 先 remove_child 立即移出界面（视觉不残留、不闪烁），再 queue_free 延迟到帧末安全释放。
+	# 不能同步 free()：点击已入槽卡收回时，_refresh_hand_display 会在该卡正在发射
+	# card_clicked 信号的过程中执行，Godot 锁定对象禁止同步释放（报 "free a locked object"）。
 	for child in hand_container.get_children():
+		hand_container.remove_child(child)
 		child.queue_free()
 
 	var player_ref: Player = battle_controller.player
@@ -523,22 +647,58 @@ func _create_card_ui(card: Card, weapon: WeaponCardData) -> CardUI:
 
 
 func _on_hand_card_clicked(p_card: Card) -> void:
+	# 点已入槽的卡 = 收回手牌（改主意）
+	if _is_card_placed(p_card):
+		_remove_card_from_slot(p_card)
+		if character_detail:
+			character_detail.text = "「%s」已收回" % p_card.data.card_name
+		return
+
+	# 出牌校验（冷却/资源/武器/距离），拦截并提示原因
 	var distance: int = battle_controller.current_distance
 	var player_ref: Player = battle_controller.player
 	var can_play: bool = p_card.can_play(
 		player_ref.inner, player_ref.anger, distance, player_ref.equipped_weapon
 	)
 	if not can_play:
+		if character_detail:
+			character_detail.text = "「%s」无法出牌：%s" % [p_card.data.card_name, _get_unplayable_reason(p_card)]
 		return  # card is on cooldown, insufficient resources, weapon mismatch, or out of range
 
-	# Toggle selection
-	if selected_hand_card == p_card:
-		_deselect_all_hand_cards()
-		selected_hand_card = null
-	else:
-		_deselect_all_hand_cards()
-		selected_hand_card = p_card
-		_highlight_card_in_hand(p_card)
+	# 自动放入第一个空槽位
+	var empty_slot: CardSlot = null
+	for slot in player_slots:
+		if not slot.has_card():
+			empty_slot = slot
+			break
+	if empty_slot == null:
+		if character_detail:
+			character_detail.text = "出牌槽已满（最多 %d 张）" % player_slots.size()
+		return
+
+	empty_slot.place_card(p_card)
+	empty_slot.set_equipped_weapon(player_ref.equipped_weapon)
+	_refresh_placed_card_states()
+
+
+## Explain why [param p_card] cannot be played right now (for player feedback).
+func _get_unplayable_reason(p_card: Card) -> String:
+	var player_ref: Player = battle_controller.player
+	var weapon: WeaponCardData = player_ref.equipped_weapon
+	if p_card.current_cd > 0:
+		return "冷却中（还需 %d 回合）" % p_card.current_cd
+	if p_card.data is FightCardData:
+		var fc: FightCardData = p_card.data as FightCardData
+		if fc.cost_a > 0 and player_ref.anger < fc.cost_a:
+			return "怒气不足（需要 %d，当前 %d）" % [fc.cost_a, player_ref.anger]
+		if fc.cost_n > 0 and player_ref.inner < fc.cost_n:
+			return "内力不足（需要 %d，当前 %d）" % [fc.cost_n, player_ref.inner]
+		if fc.weapon != "":
+			if weapon == null:
+				return "需要武器「%s」" % fc.weapon
+			if weapon.weapon != fc.weapon:
+				return "需要武器「%s」（当前 %s）" % [fc.weapon, weapon.weapon]
+	return "超出攻击距离"
 
 
 func _on_hand_card_hovered(p_card: Card) -> void:
@@ -560,20 +720,30 @@ func _on_hand_card_unhovered(_p_card: Card) -> void:
 	card_hovered_for_display.emit(null, "", "", 0, "")
 
 
-func _highlight_card_in_hand(p_card: Card) -> void:
-	for child in hand_container.get_children():
-		var cui: CardUI = child as CardUI
-		if cui and cui.card == p_card:
-			cui.set_selected(true)
-		else:
-			cui.set_selected(false)
+## Whether [param p_card] is currently placed in one of the player slots.
+func _is_card_placed(p_card: Card) -> bool:
+	for slot in player_slots:
+		if slot.filled_card == p_card:
+			return true
+	return false
 
 
-func _deselect_all_hand_cards() -> void:
+## Gray out hand cards that are already placed in a slot (cannot be re-selected).
+func _refresh_placed_card_states() -> void:
 	for child in hand_container.get_children():
 		var cui: CardUI = child as CardUI
-		if cui:
-			cui.set_selected(false)
+		if cui and cui.card:
+			cui.set_used(_is_card_placed(cui.card))
+
+
+## 把已放入槽位的卡收回手牌（玩家改主意的入口）。
+func _remove_card_from_slot(p_card: Card) -> void:
+	for slot in player_slots:
+		if slot.filled_card == p_card:
+			slot.clear_slot()
+			break
+	_refresh_hand_display()
+	_refresh_placed_card_states()
 
 
 # ——————————————————————————————

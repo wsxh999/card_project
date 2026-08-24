@@ -58,7 +58,7 @@ func _ready() -> void:
 #  Deck builder
 # ——————————————————————————————
 
-func _build_deck(weapon: WeaponCardData, owner: Card.Owner) -> Array[Card]:
+func _build_deck(weapon: WeaponCardData, card_owner: Card.Owner) -> Array[Card]:
 	var all_wuxue: Array[BaseCardData] = DataLoader.get_cards_by_type("wuxue")
 	var deck: Array[Card] = []
 	for data: BaseCardData in all_wuxue:
@@ -67,6 +67,6 @@ func _build_deck(weapon: WeaponCardData, owner: Card.Owner) -> Array[Card]:
 			continue
 		# Include if unrestricted (weapon=="") or matches the equipped weapon
 		if fc.weapon == "" or (weapon and fc.weapon == weapon.weapon):
-			deck.append(Card.new(data, owner))
+			deck.append(Card.new(data, card_owner))
 	deck.shuffle()
 	return deck

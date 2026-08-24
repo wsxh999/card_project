@@ -23,16 +23,16 @@ DataLoader="*uid://5wwl6rn1g23m"
 
 gdscript/warnings/inference_on_variant=0
 
-[physics]
-
-3d/physics_engine="Jolt Physics"
-
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode=1
 window/stretch/aspect=1
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
 
 [rendering]
 

@@ -2,6 +2,21 @@
 
 [ext_resource type="Script" uid="uid://dvl42agqvmi63" path="res://scenes/card_ui.gd" id="1_5x102"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_select"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(1, 0.84, 0.3, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
 [node name="CardUI" type="Control" unique_id=1082689134]
 layout_mode = 3
 anchors_preset = 15
@@ -23,6 +38,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 
 [node name="TypeBadge" type="ColorRect" parent="." unique_id=148077858]
 layout_mode = 1
@@ -33,6 +49,7 @@ offset_left = -60.0
 offset_right = 60.0
 offset_bottom = 30.0
 grow_horizontal = 2
+mouse_filter = 2
 
 [node name="NameLabel" type="Label" parent="." unique_id=242982536]
 layout_mode = 1
@@ -74,6 +91,7 @@ offset_bottom = 23.0
 layout_mode = 1
 offset_right = 120.0
 offset_bottom = 170.0
+mouse_filter = 2
 
 [node name="CDLabel" type="Label" parent="." unique_id=1321914787]
 layout_mode = 1
@@ -84,3 +102,14 @@ offset_bottom = 170.0
 layout_mode = 1
 offset_right = 120.0
 offset_bottom = 170.0
+
+[node name="SelectBorder" type="Panel" parent="." unique_id=900000011]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+visible = false
+theme_override_styles/panel = SubResource("StyleBoxFlat_select")
