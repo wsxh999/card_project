@@ -167,6 +167,9 @@ func _phase_1_refresh() -> void:
 	# 敌方 AI 出牌选择
 	enemy_played_cards = enemy.choose_cards(current_distance)
 
+	# 敌方出牌真正结算：扣资源 + 移手牌到弃牌 + 启动冷却（修复无限复用）
+	_commit_enemy_cards()
+
 	# 敌方根据 AI 类型移动
 	_enemy_auto_move()
 
@@ -253,37 +256,22 @@ func _phase_4_settlement() -> void:
 		player_played_cards, enemy_played_cards, current_distance, player, enemy
 	)
 
+	print("[回合%d] 玩家出%d张 敌方出%d张" % [
+		turn_number + 1, player_played_cards.size(), enemy_played_cards.size()
+	])
+
 	for result in settlement_results:
 		var sr: CounterSystem.SettlementResult = result as CounterSystem.SettlementResult
 
-		# Apply damage
-		if sr.get_enemy_damage_int() > 0:
-			enemy.take_damage(sr.get_enemy_damage_int())
-
+		# Apply damage（修正方向：player_damage=玩家对敌方 → 敌方受击；enemy_damage=敌方对玩家 → 玩家受击）
 		if sr.get_player_damage_int() > 0:
-			player.take_damage(sr.get_player_damage_int())
+			enemy.take_damage(sr.get_player_damage_int())
 
-		# ——— 怒气获取（距离无效 is_distance_invalid 的结算不触发任何怒气）———
-		if not sr.is_distance_invalid:
-			# 攻击方造成伤害 +1
-			if sr.get_enemy_damage_int() > 0:
-				player.gain_anger(1)   # 玩家打中敌方
-			if sr.get_player_damage_int() > 0:
-				enemy.gain_anger(1)    # 敌方打中玩家
+		if sr.get_enemy_damage_int() > 0:
+			player.take_damage(sr.get_enemy_damage_int())
 
-			# 受击方 +2
-			if sr.get_enemy_damage_int() > 0:
-				enemy.gain_anger(2)    # 敌方受击
-			if sr.get_player_damage_int() > 0:
-				player.gain_anger(2)   # 玩家受击
-
-			# 格挡成功 +4：本方打挡卡且对方打出攻击卡（伤/破）→ 本方格挡成功
-			var p_sub: String = sr.player_card.get_sub_type() if sr.player_card != null else ""
-			var e_sub: String = sr.enemy_card.get_sub_type() if sr.enemy_card != null else ""
-			if p_sub == "挡" and e_sub in ["伤", "破"]:
-				player.gain_anger(4)   # 玩家格挡成功
-			elif e_sub == "挡" and p_sub in ["伤", "破"]:
-				enemy.gain_anger(4)    # 敌方格挡成功
+		# ——— 怒气获取（最终公式，与伤害系数无关；距离无效不触发）———
+		_apply_rage(sr)
 
 		# Record enemy card types for AI memory (counter-prediction)
 		if sr.player_card != null:
@@ -293,6 +281,70 @@ func _phase_4_settlement() -> void:
 			enemy.last_player_card_types.pop_front()
 
 	settlement_complete.emit(settlement_results)
+
+
+# ——————————————————————————————
+#  怒气获取（最终公式，与伤害系数无关）
+# ——————————————————————————————
+
+## 结算单个卡牌对的怒气：攻击方与受击方分开计算。
+func _apply_rage(sr: CounterSystem.SettlementResult) -> void:
+	if sr.is_distance_invalid:
+		return
+
+	var pc: Card = sr.player_card
+	var ec: Card = sr.enemy_card
+	var anger_before_p: int = player.anger
+	var anger_before_e: int = enemy.anger
+
+	# 攻击方：打出伤卡/怒卡(sub_type="伤")且造成伤害>0 → 1 × attack_count；破卡/挡/神不产生
+	if pc != null and pc.get_sub_type() == "伤" and sr.get_player_damage_int() > 0:
+		player.gain_anger(pc.get_attack_count())
+	if ec != null and ec.get_sub_type() == "伤" and sr.get_enemy_damage_int() > 0:
+		enemy.gain_anger(ec.get_attack_count())
+
+	# 受击方：基础值(克制方向 4/2/0) × 攻击方出牌段数；仅在攻击方造成伤害时结算
+	if sr.get_player_damage_int() > 0 and pc != null and ec != null:
+		enemy.gain_anger(_defender_rage_base(ec.get_sub_type(), pc.get_sub_type()) * pc.get_attack_count())
+	if sr.get_enemy_damage_int() > 0 and pc != null and ec != null:
+		player.gain_anger(_defender_rage_base(pc.get_sub_type(), ec.get_sub_type()) * ec.get_attack_count())
+
+	# 验证日志
+	var p_name: String = pc.data.card_name if pc != null else "无"
+	var e_name: String = ec.data.card_name if ec != null else "无"
+	var p_sub: String = pc.get_sub_type() if pc != null else "-"
+	var e_sub: String = ec.get_sub_type() if ec != null else "-"
+	print("  「%s(%s)」vs「%s(%s)」| 克制%d | 玩家伤%d 敌方伤%d | 怒气 玩家%d→%d 敌方%d→%d" % [
+		p_name, p_sub, e_name, e_sub, sr.counter_level,
+		sr.get_player_damage_int(), sr.get_enemy_damage_int(),
+		anger_before_p, player.anger, anger_before_e, enemy.anger
+	])
+
+
+## 受击方怒气基础值，只按克制方向（伤克破、破克挡、挡克伤），与伤害系数无关。
+func _defender_rage_base(defender_sub: String, attacker_sub: String) -> int:
+	if defender_sub == "神" or attacker_sub == "神":
+		return 2
+	if defender_sub == attacker_sub:
+		return 2
+	var counters: Dictionary = { "伤": "破", "破": "挡", "挡": "伤" }
+	if counters.get(attacker_sub, "") == defender_sub:
+		return 0
+	if counters.get(defender_sub, "") == attacker_sub:
+		return 4
+	return 2
+
+
+## 敌方选中的牌真正结算：扣资源 + 移手牌到弃牌 + 启动冷却（修复无限复用）。
+func _commit_enemy_cards() -> void:
+	for card in enemy_played_cards:
+		if card.data is FightCardData:
+			var fc: FightCardData = card.data as FightCardData
+			if fc.cost_n > 0:
+				enemy.spend_inner(fc.cost_n)
+			if fc.cost_a > 0:
+				enemy.spend_anger(fc.cost_a)
+		enemy.play_card(card)
 
 
 # ——————————————————————————————
