@@ -68,6 +68,8 @@
     "weapon_code": "sword_long",
     "max_cards_per_turn": 2,
     "personality": "均衡型",
-    "pattern": ["伤", "挡", "破", "神"]
+    "pattern": ["伤", "挡", "破", "神"],
+    "initial_draw": 8,
+    "hand_limit": 10
   }
 }

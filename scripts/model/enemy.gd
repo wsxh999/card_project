@@ -38,11 +38,14 @@ var equipped_qinggong: QinggongCardData = null
 
 # ——— AI ———
 var personality: Personality = Personality.BALANCED
+## 移动倾向："toward"/"away"/"none"/"auto"（auto=按性格逻辑）
+var move_tendency: String = "auto"
 ## Override personality weights at runtime (used by 诡变型).
 var current_weights: Dictionary = {}
 
 # ——— cards per turn ———
 var max_cards_per_turn: int = 1
+var _hand_limit: int = 0  ## 手牌上限（0=不限）
 
 # ——— scripted pattern（固定出牌模式，测试 Boss 用；空数组=走 AI 权重）———
 var scripted_pattern: Array[String] = []
@@ -73,11 +76,12 @@ func init_from_template(hp_val: int, max_hp_val: int, inner_val: int, max_inner_
 		max_anger = max(10, 10 * neigong.gradation)  ## 怒气上限与内功等级（gradation）挂钩
 
 
-func init_deck(cards: Array[Card], initial_draw: int = -1) -> void:
+func init_deck(cards: Array[Card], initial_draw: int = -1, hand_limit: int = 0) -> void:
 	deck = cards.duplicate()
 	deck.shuffle()
 	hand.clear()
 	discard.clear()
+	_hand_limit = hand_limit
 	var draw_n: int = initial_draw if initial_draw > 0 else min(3, deck.size())
 	draw_cards(draw_n)
 
@@ -88,6 +92,8 @@ func init_deck(cards: Array[Card], initial_draw: int = -1) -> void:
 
 func draw_cards(n: int) -> void:
 	for _i in range(n):
+		if _hand_limit > 0 and hand.size() >= _hand_limit:
+			break
 		if deck.is_empty():
 			_reshuffle_discard_into_deck()
 		if deck.is_empty():

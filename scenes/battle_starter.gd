@@ -8,27 +8,7 @@ extends Node
 
 
 func _ready() -> void:
-	# 1. Create Player — equip first neigong + sword_long 武器（有匹配武学卡，覆盖伤/破/挡/神）
-	var neigong_list: Array[BaseCardData] = DataLoader.get_cards_by_type("neigong")
-	if neigong_list.is_empty():
-		push_error("BattleStarter: no neigong cards found in DataLoader")
-		return
-	var first_neigong: NeigongCardData = neigong_list[0] as NeigongCardData
-
-	var first_weapon: WeaponCardData = _find_weapon_by_code("sword_long")
-	if first_weapon == null:
-		push_error("BattleStarter: sword_long weapon not found")
-		return
-
-	var player: Player = Player.new()
-	player.init_from_neigong(first_neigong)
-	player.equip_weapon(first_weapon)
-
-	# 2. Build player starter deck (wuxue cards matching weapon or unrestricted)
-	var player_deck: Array[Card] = _build_deck(first_weapon, Card.Owner.PLAYER)
-	player.init_deck(player_deck)
-
-	# 3. Create test Boss — 从 enemy_template.json 读取配置（固定出牌 pattern）
+	# 1. Create test Boss — 从 enemy_template.json 读取配置（固定出牌 pattern，卡组按 Boss 武器构建）
 	var boss_cfg: Dictionary = _load_test_boss()
 	if boss_cfg.is_empty():
 		push_error("BattleStarter: no test_boss config in enemy_template.json")
@@ -48,25 +28,30 @@ func _ready() -> void:
 	)
 	enemy.max_cards_per_turn = int(boss_cfg["max_cards_per_turn"])
 	enemy.scripted_pattern = _string_array(boss_cfg.get("pattern", []) as Array)
+	enemy.init_deck(
+		_build_deck(boss_weapon, Card.Owner.ENEMY),
+		int(boss_cfg.get("initial_draw", -1)),
+		int(boss_cfg.get("hand_limit", 0))
+	)
 
-	var enemy_deck: Array[Card] = _build_deck(boss_weapon, Card.Owner.ENEMY)
-	enemy.init_deck(enemy_deck)
+	# 2. Create Player（装备/牌组在整备确认时设置）
+	var player: Player = Player.new()
 
-	# 4. Get BattleController (sibling node)
+	# 3. Get BattleController (sibling node)
 	var bc: BattleController = get_node("../BattleController") as BattleController
 	if bc == null:
 		push_error("BattleStarter: BattleController node not found (expected ../BattleController)")
 		return
 
-	# 5. Init battle；跳过整备环节（测试启动器已手动装备），避免阶段0 await equipment_confirmed 死锁
+	# 4. Init battle（阶段0 整备环节；F5 由 BattleUI 显示面板，headless 自动确认）
 	bc.init_battle(player, enemy, 3)
-	bc.is_first_turn = false
 
-	# 6. Headless 自动出牌（F5 实机时由 BattleUI 响应）
+	# 5. Headless：自动整备确认 + 自动出牌
 	if DisplayServer.get_name() == "headless":
+		bc.equipment_phase_started.connect(_auto_confirm_equipment.bind(bc))
 		bc.player_response_phase_started.connect(_auto_play_player.bind(bc, player))
 
-	# 7. Start the turn loop
+	# 6. Start the turn loop
 	bc.start_battle()
 
 
@@ -161,6 +146,20 @@ func _auto_play_player(bc: BattleController, player: Player) -> void:
 				anger_budget -= fc.cost_a
 		selected.append(card)
 	bc.confirm_player_cards(selected, "")
+
+
+## Headless 测试用：自动选默认武器/内功并确认整备。
+func _auto_confirm_equipment(bc: BattleController) -> void:
+	# 延迟到下一帧：确保 _phase_0_equipment 已进入 await equipment_confirmed（否则信号先发丢失）
+	await get_tree().process_frame
+	var neigong_list: Array[BaseCardData] = DataLoader.get_cards_by_type("neigong")
+	var default_neigong: NeigongCardData = neigong_list[0] as NeigongCardData
+	var default_weapon: WeaponCardData = _find_weapon_by_code("sword_long")
+	var deck: Array[Card] = _build_deck(default_weapon, Card.Owner.PLAYER)
+	bc.confirm_equipment(
+		default_weapon, default_neigong, null, deck,
+		default_weapon.attack_range, "toward"
+	)
 
 
 func _build_deck(weapon: WeaponCardData, card_owner: Card.Owner) -> Array[Card]:

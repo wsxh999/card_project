@@ -43,6 +43,7 @@ var is_first_turn: bool = true
 var enemy_played_cards: Array[Card] = []
 var player_played_cards: Array[Card] = []
 var settlement_results: Array = []   ## Array[CounterSystem.SettlementResult]
+var _qinggong_used_this_turn: bool = false  ## 每回合轻功使用次数限制（1次）
 
 # ——— distance limits ———
 const MIN_DISTANCE := 1
@@ -124,12 +125,14 @@ func _phase_0_equipment() -> void:
 
 
 ## Called by the UI after the player finishes equipment selection.
+## [param initial_distance] — 初始距离（>0 时覆盖武器射程默认值）
+## [param move_tendency] — Boss 移动倾向 "toward"/"away"/"none"/"auto"
 func confirm_equipment(weapon: WeaponCardData, neigong: NeigongCardData,
-		qinggong: QinggongCardData, deck_cards: Array[Card]) -> void:
+		qinggong: QinggongCardData, deck_cards: Array[Card],
+		initial_distance: int = -1, move_tendency: String = "auto") -> void:
 	if weapon:
 		player.equip_weapon(weapon)
-		# Set initial distance based on weapon max range
-		current_distance = weapon.attack_range
+		current_distance = initial_distance if initial_distance > 0 else weapon.attack_range
 	if neigong:
 		player.init_from_neigong(neigong)
 	if qinggong:
@@ -138,6 +141,9 @@ func confirm_equipment(weapon: WeaponCardData, neigong: NeigongCardData,
 	# Initialize player deck & draw starting hand
 	if deck_cards.size() > 0:
 		player.init_deck(deck_cards)
+
+	if enemy != null and move_tendency != "":
+		enemy.move_tendency = move_tendency
 
 	equipment_confirmed.emit()
 
@@ -148,6 +154,7 @@ func confirm_equipment(weapon: WeaponCardData, neigong: NeigongCardData,
 
 func _phase_1_refresh() -> void:
 	turn_started.emit(turn_number)
+	_qinggong_used_this_turn = false
 
 	# CD-1 for all cards in hand
 	player.tick_cooldowns()
@@ -223,14 +230,15 @@ func confirm_player_cards(cards: Array[Card], qinggong_direction: String = "") -
 
 	player_played_cards = to_play.duplicate()
 
-	# Apply qinggong direction change
-	if qinggong_direction != "" and player.equipped_qinggong != null:
-		var delta: int = player.equipped_qinggong.range_change
+	# Apply qinggong direction change（每回合最多用 1 次；无轻功卡时默认移动量 ±1）
+	if qinggong_direction != "" and not _qinggong_used_this_turn:
+		var delta: int = player.equipped_qinggong.range_change if player.equipped_qinggong != null else 1
 		match qinggong_direction:
 			"pull":
 				current_distance = clampi(current_distance - delta, MIN_DISTANCE, MAX_DISTANCE)
 			"push":
 				current_distance = clampi(current_distance + delta, MIN_DISTANCE, MAX_DISTANCE)
+		_qinggong_used_this_turn = true
 		distance_changed.emit(current_distance)
 
 	# Deduct resources for each played card
@@ -256,8 +264,8 @@ func _phase_4_settlement() -> void:
 		player_played_cards, enemy_played_cards, current_distance, player, enemy
 	)
 
-	print("[回合%d] 玩家出%d张 敌方出%d张" % [
-		turn_number + 1, player_played_cards.size(), enemy_played_cards.size()
+	print("[回合%d] 距离%d 玩家出%d张 敌方出%d张" % [
+		turn_number + 1, current_distance, player_played_cards.size(), enemy_played_cards.size()
 	])
 
 	for result in settlement_results:
@@ -381,9 +389,9 @@ func _phase_6_turn_end() -> void:
 #  Distance system
 # ——————————————————————————————
 
-## NPC 根据性格每回合自动靠近或远离玩家（阶段1调用）。
+## NPC 根据移动倾向（或性格）每回合自动靠近/远离玩家（阶段1调用）。
 func _enemy_auto_move() -> void:
-	var move: int = enemy.decide_movement(current_distance)
+	var move: int = _resolve_enemy_move()
 	match move:
 		Enemy.MoveDir.TOWARD:
 			current_distance = clampi(current_distance - 1, MIN_DISTANCE, MAX_DISTANCE)
@@ -391,6 +399,19 @@ func _enemy_auto_move() -> void:
 		Enemy.MoveDir.AWAY:
 			current_distance = clampi(current_distance + 1, MIN_DISTANCE, MAX_DISTANCE)
 			distance_changed.emit(current_distance)
+
+
+## 按 enemy.move_tendency 决定移动方向；"auto" 时走性格逻辑。
+func _resolve_enemy_move() -> int:
+	match enemy.move_tendency:
+		"toward":
+			return Enemy.MoveDir.TOWARD
+		"away":
+			return Enemy.MoveDir.AWAY
+		"none":
+			return Enemy.MoveDir.NONE
+		_:
+			return enemy.decide_movement(current_distance)
 
 
 ## 拉近距离（轻功/其他效果）。

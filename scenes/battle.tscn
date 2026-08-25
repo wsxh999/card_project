@@ -220,6 +220,17 @@ layout_mode = 2
 custom_minimum_size = Vector2(360, 40)
 layout_mode = 2
 
+[node name="DistanceSpin" type="SpinBox" parent="BattleUI/EquipmentPanel/VBox"]
+custom_minimum_size = Vector2(360, 40)
+layout_mode = 2
+min_value = 1.0
+max_value = 8.0
+step = 1.0
+
+[node name="MoveTendencyOption" type="OptionButton" parent="BattleUI/EquipmentPanel/VBox"]
+custom_minimum_size = Vector2(360, 40)
+layout_mode = 2
+
 [node name="ConfirmBtn" type="Button" parent="BattleUI/EquipmentPanel/VBox" unique_id=630608441]
 custom_minimum_size = Vector2(360, 40)
 layout_mode = 2

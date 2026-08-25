@@ -65,6 +65,8 @@ signal card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapo
 @onready var equip_neigong_opts: OptionButton = $EquipmentPanel/VBox/NeigongOption
 @onready var equip_qinggong_opts: OptionButton = $EquipmentPanel/VBox/QinggongOption
 @onready var equip_confirm_btn: Button     = $EquipmentPanel/VBox/ConfirmBtn
+@onready var equip_distance_spin: SpinBox  = $EquipmentPanel/VBox/DistanceSpin
+@onready var equip_move_tendency: OptionButton = $EquipmentPanel/VBox/MoveTendencyOption
 
 # ——————————————————————————————
 #  Qinggong direction (phase 3)
@@ -226,6 +228,8 @@ func _populate_equipment_dropdowns() -> void:
 		if available_weapons.size() > 0:
 			equip_weapon_opts.select(0)
 			chosen_weapon = available_weapons[0]
+			if equip_distance_spin:
+				equip_distance_spin.value = float(chosen_weapon.attack_range)
 
 	if equip_neigong_opts:
 		equip_neigong_opts.clear()
@@ -246,6 +250,14 @@ func _populate_equipment_dropdowns() -> void:
 			equip_qinggong_opts.add_item("无轻功")
 			equip_qinggong_opts.select(0)
 			chosen_qinggong = null
+
+	# Boss 移动倾向
+	if equip_move_tendency:
+		equip_move_tendency.clear()
+		equip_move_tendency.add_item("靠近")
+		equip_move_tendency.add_item("远离")
+		equip_move_tendency.add_item("不动")
+		equip_move_tendency.select(0)
 
 
 # ——————————————————————————————
@@ -364,10 +376,9 @@ func _on_player_response_phase_started() -> void:
 	# Enable hand interaction
 	_refresh_hand_display()
 
-	# Show qinggong direction panel (if player has qinggong equipped)
-	if battle_controller.player.equipped_qinggong != null:
-		if qinggong_panel:
-			qinggong_panel.visible = true
+	# 阶段3 总是显示轻功方向面板（无轻功卡时用默认移动量 ±1）
+	if qinggong_panel:
+		qinggong_panel.visible = true
 
 	# Show confirm button
 	if controls_panel:
@@ -438,6 +449,8 @@ func _on_distance_changed(new_distance: int) -> void:
 func _on_weapon_selected(idx: int) -> void:
 	if idx >= 0 and idx < available_weapons.size():
 		chosen_weapon = available_weapons[idx]
+		if equip_distance_spin:
+			equip_distance_spin.value = float(chosen_weapon.attack_range)
 
 
 func _on_neigong_selected(idx: int) -> void:
@@ -459,9 +472,28 @@ func _on_equip_confirm() -> void:
 	# Build starter deck from wuxue cards matching the chosen weapon
 	var deck_cards: Array[Card] = _build_starter_deck(chosen_weapon)
 
+	var initial_distance: int = int(equip_distance_spin.value) if equip_distance_spin else -1
+	var move_tendency: String = _move_tendency_string()
+
 	battle_controller.confirm_equipment(
-		chosen_weapon, chosen_neigong, chosen_qinggong, deck_cards
+		chosen_weapon, chosen_neigong, chosen_qinggong, deck_cards,
+		initial_distance, move_tendency
 	)
+
+
+## Boss 移动倾向下拉 → 倾向字符串。
+func _move_tendency_string() -> String:
+	if equip_move_tendency == null:
+		return "auto"
+	match equip_move_tendency.selected:
+		0:
+			return "toward"
+		1:
+			return "away"
+		2:
+			return "none"
+		_:
+			return "auto"
 
 
 func _on_qinggong_pull() -> void:
