@@ -44,6 +44,10 @@ var current_weights: Dictionary = {}
 # ——— cards per turn ———
 var max_cards_per_turn: int = 1
 
+# ——— scripted pattern（固定出牌模式，测试 Boss 用；空数组=走 AI 权重）———
+var scripted_pattern: Array[String] = []
+var _pattern_index: int = 0
+
 # ——— status effects ———
 var status_effects: Array[Dictionary] = []
 
@@ -181,6 +185,10 @@ func is_dead() -> bool:
 ## Select cards to play this turn. Returns an array of selected [Card].
 ## [param distance] is the current player-enemy distance.
 func choose_cards(distance: int) -> Array[Card]:
+	# 固定出牌模式：按 pattern 轮转挑选，覆盖 AI 权重
+	if not scripted_pattern.is_empty():
+		return _choose_scripted(distance)
+
 	var selected: Array[Card] = []
 	var remaining_inner: int = inner
 	var remaining_anger: int = anger
@@ -217,6 +225,41 @@ func choose_cards(distance: int) -> Array[Card]:
 		selected.append(card)
 
 	return selected
+
+
+## 脚本化出牌：按 scripted_pattern 轮转，每步从手牌挑一张对应 sub_type 的可打牌；
+## 手牌无该类型则跳过该步（pattern 继续轮转）。
+func _choose_scripted(distance: int) -> Array[Card]:
+	var selected: Array[Card] = []
+	var remaining_inner: int = inner
+	var remaining_anger: int = anger
+	for _i in range(max_cards_per_turn):
+		var target_sub: String = scripted_pattern[_pattern_index % scripted_pattern.size()]
+		_pattern_index += 1
+		var chosen: Card = _pick_card_of_type(target_sub, selected, remaining_inner, remaining_anger, distance)
+		if chosen == null:
+			continue
+		var fc: FightCardData = chosen.data as FightCardData
+		if fc != null:
+			if fc.cost_n > 0:
+				remaining_inner -= fc.cost_n
+			if fc.cost_a > 0:
+				remaining_anger -= fc.cost_a
+		selected.append(chosen)
+	return selected
+
+
+## 从手牌挑一张指定 sub_type 的可打牌（跳过已选中的牌）。
+func _pick_card_of_type(sub: String, selected: Array[Card], current_inner: int, current_anger: int, distance: int) -> Card:
+	for card in hand:
+		if selected.has(card):
+			continue
+		if card.get_sub_type() != sub:
+			continue
+		if not _ai_can_play(card, current_inner, current_anger, distance):
+			continue
+		return card
+	return null
 
 
 func _ai_can_play(card: Card, current_inner: int, current_anger: int, distance: int) -> bool:

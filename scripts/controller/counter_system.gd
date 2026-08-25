@@ -143,6 +143,9 @@ func _calc_damage(card: Card, attacker, distance: int,
 	if base <= 0.0:
 		return 0.0
 
+	if attack_mult <= 0.0:
+		return 0.0  # 被克制方攻击完全无效（0系数），不触发最小伤害
+
 	var mult: float = attack_mult              # 克制系数
 	mult *= _distance_mult(card, distance)     # 距离修正
 	mult *= _defense_mult(card)                # 防御修正

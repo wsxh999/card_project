@@ -57,5 +57,17 @@
         "shuffle_each_turn": true
       }
     }
+  },
+  "test_boss": {
+    "name": "测试Boss·扫地僧",
+    "hp": 120,
+    "max_hp": 120,
+    "inner": 5,
+    "max_inner": 5,
+    "neigong_id": "ng_brxm_3",
+    "weapon_code": "sword_long",
+    "max_cards_per_turn": 2,
+    "personality": "均衡型",
+    "pattern": ["伤", "挡", "破", "神"]
   }
 }
