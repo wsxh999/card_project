@@ -1,0 +1,9 @@
+{
+  "threshold_probe_to_clash": 30,
+  "threshold_clash_to_kill": 80,
+  "max_insight": 100,
+  "base_gain": 10,
+  "hand_mod": 5,
+  "kill_window_turns": 2,
+  "difficulty_mult": 1.0
+}

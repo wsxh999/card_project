@@ -257,3 +257,13 @@ func _derive_counter_level(player_mult: float, enemy_mult: float) -> int:
 	if player_mult == 0.5 and enemy_mult == 1.0:
 		return -1
 	return 0
+
+
+# ——————————————————————————————
+#  克制方向（共享）
+# ——————————————————————————————
+
+## 判断 [param a_sub] 是否克制 [param b_sub]（伤克破、破克挡、挡克伤；神不参与克制）。
+static func is_counter(a_sub: String, b_sub: String) -> bool:
+	var counters: Dictionary = { "伤": "破", "破": "挡", "挡": "伤" }
+	return counters.get(a_sub, "") == b_sub

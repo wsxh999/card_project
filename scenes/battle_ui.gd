@@ -41,6 +41,8 @@ signal card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapo
 @onready var player_anger_label: Label     = $TopPanel/PlayerBars/AngerLabel
 
 @onready var distance_label: Label         = $TopPanel/DistanceLabel
+@onready var insight_bar: ProgressBar      = $TopPanel/InsightBar
+@onready var insight_label: Label          = $TopPanel/InsightLabel
 
 # ——————————————————————————————
 #  Card slots (auto-detected from scene children)
@@ -287,6 +289,11 @@ func _connect_battle_signals() -> void:
 		bc.battle_ended.connect(_on_battle_ended)
 	if not bc.distance_changed.is_connected(_on_distance_changed):
 		bc.distance_changed.connect(_on_distance_changed)
+	if bc.insight_system != null:
+		if not bc.insight_system.insight_changed.is_connected(_on_insight_changed):
+			bc.insight_system.insight_changed.connect(_on_insight_changed)
+		if not bc.insight_system.stage_changed.is_connected(_on_stage_changed):
+			bc.insight_system.stage_changed.connect(_on_stage_changed)
 
 
 func _connect_ui_signals() -> void:
@@ -365,6 +372,7 @@ func _on_turn_started(turn: int) -> void:
 func _on_enemy_card_revealed(index: int, card: Card) -> void:
 	if index >= 0 and index < enemy_slots.size():
 		enemy_slots[index].place_card(card)
+		enemy_slots[index].set_reveal_mode(battle_controller.insight_system.get_reveal_mode())
 	_log("[color=#ff6b6b]敌方出牌：%s[/color]" % card.data.card_name)
 
 
@@ -376,6 +384,9 @@ func _on_player_response_phase_started() -> void:
 	# Enable hand interaction
 	_refresh_hand_display()
 
+	# 绝杀阶段：手牌中克制敌方的卡高亮
+	_apply_kill_hints()
+
 	# 阶段3 总是显示轻功方向面板（无轻功卡时用默认移动量 ±1）
 	if qinggong_panel:
 		qinggong_panel.visible = true
@@ -385,6 +396,30 @@ func _on_player_response_phase_started() -> void:
 		controls_panel.visible = true
 	if confirm_cards_btn:
 		confirm_cards_btn.visible = true
+
+
+## 绝杀阶段：手牌中能克制敌方槽位卡的卡加绿色高亮。
+func _apply_kill_hints() -> void:
+	var ins: InsightSystem = battle_controller.insight_system
+	var in_kill: bool = ins != null and ins.get_stage() == InsightSystem.Stage.KILL
+
+	var enemy_subs: Array[String] = []
+	for slot in enemy_slots:
+		if slot.has_card():
+			enemy_subs.append(slot.filled_card.get_sub_type())
+
+	for child in hand_container.get_children():
+		var cui: CardUI = child as CardUI
+		if cui == null or cui.card == null:
+			continue
+		var counters: bool = false
+		if in_kill:
+			var sub: String = cui.card.get_sub_type()
+			for es in enemy_subs:
+				if CounterSystem.is_counter(sub, es):
+					counters = true
+					break
+		cui.set_counter_hint(counters)
 
 
 func _on_settlement_complete(results: Array) -> void:
@@ -440,6 +475,44 @@ func _on_battle_ended(winner: String) -> void:
 
 func _on_distance_changed(new_distance: int) -> void:
 	_update_distance_label(new_distance)
+
+
+func _on_insight_changed(_value: int, _stage: int) -> void:
+	_refresh_insight_display()
+
+
+func _on_stage_changed(stage: int) -> void:
+	_refresh_insight_display()
+	_announce_stage(stage)
+
+
+func _refresh_insight_display() -> void:
+	var ins: InsightSystem = battle_controller.insight_system
+	if ins == null:
+		return
+	if insight_bar:
+		insight_bar.max_value = ins.max_insight
+		insight_bar.value = ins.insight_value
+	if insight_label:
+		insight_label.text = "看破 %d/%d · %s" % [ins.insight_value, ins.max_insight, ins.get_stage_name()]
+
+
+func _announce_stage(stage: int) -> void:
+	match stage:
+		InsightSystem.Stage.CLASH:
+			_log("[color=#ffe08a]看破推进——进入「激斗」阶段[/color]")
+			_flash_insight(Color(1.0, 0.85, 0.3))
+		InsightSystem.Stage.KILL:
+			_log("[color=#ff6b6b]看破！进入「绝杀」阶段[/color]")
+			_flash_insight(Color(1.0, 0.3, 0.3))
+
+
+func _flash_insight(color: Color) -> void:
+	if insight_label == null:
+		return
+	insight_label.modulate = color
+	var tween: Tween = create_tween()
+	tween.tween_property(insight_label, "modulate", Color.WHITE, 0.8)
 
 
 # ——————————————————————————————

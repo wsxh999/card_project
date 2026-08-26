@@ -100,3 +100,9 @@ func _refresh_empty_state() -> void:
 func set_equipped_weapon(weapon: WeaponCardData) -> void:
 	if card_display:
 		card_display.set_equipped_weapon(weapon)
+
+
+## 设置卡牌揭示模式（转发给 CardUI）。
+func set_reveal_mode(mode: String) -> void:
+	if card_display:
+		card_display.set_reveal_mode(mode)

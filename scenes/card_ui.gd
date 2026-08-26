@@ -33,11 +33,14 @@ const COLOR_NEIGONG := Color(1.0, 0.8, 0.2)  # 内功 yellow
 @onready var cd_label: Label       = $CDLabel
 @onready var banned_mark: Label    = $BannedMark  # "禁" indicator
 @onready var select_border: Panel  = $SelectBorder
+@onready var card_back: ColorRect  = $CardBack
 
 # ——— state ———
 var card: Card = null
 var is_selected: bool = false
 var equipped_weapon: WeaponCardData = null  # for weapon-mismatch check
+var reveal_mode: String = "full"            # "back"/"glow"/"full"
+var _glow_tween: Tween = null
 
 
 func _ready() -> void:
@@ -81,6 +84,24 @@ func set_used(used: bool) -> void:
 		modulate = Color.WHITE
 
 
+## 设置揭示模式："full"（正面，现状）/ "back"（卡背）/ "glow"（卡背+类型光效）。
+func set_reveal_mode(mode: String) -> void:
+	reveal_mode = mode
+	_refresh_display()
+
+
+## 绝杀阶段克制提示高亮（绿色边框，独立于 selected 视觉）。
+func set_counter_hint(active: bool) -> void:
+	if select_border == null:
+		return
+	if active:
+		select_border.visible = true
+		select_border.modulate = Color(0.3, 1.0, 0.3, 1.0)
+	else:
+		select_border.visible = is_selected
+		select_border.modulate = Color.WHITE
+
+
 # ——————————————————————————————
 #  Internal refresh
 # ——————————————————————————————
@@ -111,6 +132,9 @@ func _refresh_display() -> void:
 
 	# Weapon mismatch
 	_update_banned_mark()
+
+	# 揭示模式（back/glow/full）
+	_apply_reveal_mode(data, sub)
 
 
 func _get_card_color(data: BaseCardData, sub_type: String) -> Color:
@@ -184,6 +208,54 @@ func _update_banned_mark() -> void:
 			banned_mark.text = "禁"
 			return
 	banned_mark.visible = false
+
+
+# ——————————————————————————————
+#  揭示模式（看破系统）
+# ——————————————————————————————
+
+func _apply_reveal_mode(data: BaseCardData, sub: String) -> void:
+	var hidden: bool = reveal_mode != "full"
+
+	if name_label:
+		name_label.visible = not hidden
+	if damage_label:
+		damage_label.visible = not hidden
+	if defense_label:
+		defense_label.visible = not hidden
+	if cost_label:
+		cost_label.visible = not hidden
+	if type_badge:
+		type_badge.visible = not hidden
+	if hidden and banned_mark:
+		banned_mark.visible = false
+
+	if card_back:
+		card_back.visible = hidden
+		if reveal_mode == "glow":
+			card_back.color = _get_card_color(data, sub)
+			card_back.modulate = Color(1.0, 1.0, 1.0, 0.75)
+			_start_glow_pulse()
+		else:
+			card_back.color = Color(0.16, 0.17, 0.24, 1.0)
+			card_back.modulate = Color.WHITE
+			_stop_glow_pulse()
+
+
+func _start_glow_pulse() -> void:
+	_stop_glow_pulse()
+	if card_back == null:
+		return
+	_glow_tween = create_tween()
+	_glow_tween.set_loops()
+	_glow_tween.tween_property(card_back, "modulate:a", 0.35, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_glow_tween.tween_property(card_back, "modulate:a", 0.85, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _stop_glow_pulse() -> void:
+	if _glow_tween != null and _glow_tween.is_valid():
+		_glow_tween.kill()
+	_glow_tween = null
 
 
 # ——————————————————————————————

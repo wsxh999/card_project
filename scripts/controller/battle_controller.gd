@@ -33,6 +33,7 @@ signal battle_ended(winner: String)  # "player" / "enemy" / "escape"
 var player: Player = null
 var enemy: Enemy = null
 var counter_system: CounterSystem = CounterSystem.new()
+var insight_system: InsightSystem = InsightSystem.new()
 
 # ——— battle state ———
 var current_distance: int = 3        ## 敌我距离 (1-8)
@@ -65,6 +66,7 @@ func init_battle(p_player: Player, p_enemy: Enemy, initial_distance: int = 3) ->
 	enemy_played_cards.clear()
 	player_played_cards.clear()
 	settlement_results.clear()
+	insight_system.reset()
 
 
 # ——————————————————————————————
@@ -288,6 +290,9 @@ func _phase_4_settlement() -> void:
 		while enemy.last_player_card_types.size() > 4:
 			enemy.last_player_card_types.pop_front()
 
+	# ——— 看破值累积：本回合玩家克制成功的牌数 × (base_gain × hand_mod / 出牌数) × 难度系数 ———
+	_update_insight()
+
 	settlement_complete.emit(settlement_results)
 
 
@@ -335,12 +340,36 @@ func _defender_rage_base(defender_sub: String, attacker_sub: String) -> int:
 		return 2
 	if defender_sub == attacker_sub:
 		return 2
-	var counters: Dictionary = { "伤": "破", "破": "挡", "挡": "伤" }
-	if counters.get(attacker_sub, "") == defender_sub:
+	if CounterSystem.is_counter(attacker_sub, defender_sub):
 		return 0
-	if counters.get(defender_sub, "") == attacker_sub:
+	if CounterSystem.is_counter(defender_sub, attacker_sub):
 		return 4
 	return 2
+
+
+## 看破值累积：统计本回合玩家克制成功的牌数，换算看破增量并记录日志。
+func _update_insight() -> void:
+	var counter_count: int = 0
+	for result in settlement_results:
+		var sr: CounterSystem.SettlementResult = result as CounterSystem.SettlementResult
+		if sr.player_card != null and sr.enemy_card != null:
+			if CounterSystem.is_counter(sr.player_card.get_sub_type(), sr.enemy_card.get_sub_type()):
+				counter_count += 1
+
+	var played_count: int = player_played_cards.size()
+	var gain: int = 0
+	if counter_count > 0 and played_count > 0:
+		gain = int(
+			float(counter_count) * float(insight_system.base_gain) * float(insight_system.hand_mod)
+			/ float(played_count) * insight_system.difficulty_mult
+		)
+		insight_system.add_insight(gain)
+
+	print("[看破] 克制%d张/出%d张 → 增益%d | 值%d/%d 阶段%s 揭示%s" % [
+		counter_count, played_count, gain,
+		insight_system.insight_value, insight_system.max_insight,
+		insight_system.get_stage_name(), insight_system.get_reveal_mode()
+	])
 
 
 ## 敌方选中的牌真正结算：扣资源 + 移手牌到弃牌 + 启动冷却（修复无限复用）。
@@ -379,6 +408,9 @@ func _phase_6_turn_end() -> void:
 	# Future: additional buff expiry
 
 	# 怒气不再每回合衰减（怒气随战斗积累）
+
+	# 看破绝杀倒计时
+	insight_system.tick_turn_end()
 
 	# Draw cards for next turn
 	player.draw_cards(1)

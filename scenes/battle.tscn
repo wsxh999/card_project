@@ -108,6 +108,36 @@ offset_bottom = 50.0
 grow_horizontal = 2
 grow_vertical = 2
 
+[node name="InsightLabel" type="Label" parent="BattleUI/TopPanel"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -140.0
+offset_top = 50.0
+offset_right = 140.0
+offset_bottom = 72.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "看破 0/100 · 试探"
+horizontal_alignment = 1
+
+[node name="InsightBar" type="ProgressBar" parent="BattleUI/TopPanel"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -150.0
+offset_top = 76.0
+offset_right = 150.0
+offset_bottom = 92.0
+grow_horizontal = 2
+grow_vertical = 2
+
 [node name="EnemySlots" type="HBoxContainer" parent="BattleUI" unique_id=166245251]
 layout_mode = 1
 anchors_preset = 8
