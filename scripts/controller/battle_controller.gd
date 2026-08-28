@@ -129,9 +129,11 @@ func _phase_0_equipment() -> void:
 ## Called by the UI after the player finishes equipment selection.
 ## [param initial_distance] — 初始距离（>0 时覆盖武器射程默认值）
 ## [param move_tendency] — Boss 移动倾向 "toward"/"away"/"none"/"auto"
+## [param enemy_neigong_level] — 敌方内功等级（1-6；>0 时按 gradation 重设敌方内功/怒气上限/内力，HP 不变）
 func confirm_equipment(weapon: WeaponCardData, neigong: NeigongCardData,
 		qinggong: QinggongCardData, deck_cards: Array[Card],
-		initial_distance: int = -1, move_tendency: String = "auto") -> void:
+		initial_distance: int = -1, move_tendency: String = "auto",
+		enemy_neigong_level: int = -1) -> void:
 	if weapon:
 		player.equip_weapon(weapon)
 		current_distance = initial_distance if initial_distance > 0 else weapon.attack_range
@@ -147,7 +149,30 @@ func confirm_equipment(weapon: WeaponCardData, neigong: NeigongCardData,
 	if enemy != null and move_tendency != "":
 		enemy.move_tendency = move_tendency
 
+	if enemy != null and enemy_neigong_level > 0:
+		_apply_enemy_neigong_level(enemy_neigong_level)
+
 	equipment_confirmed.emit()
+
+
+## 按 gradation 从内功池找第一张对应内功（用于敌方等级覆盖）。
+func _find_neigong_by_gradation(level: int) -> NeigongCardData:
+	for data in DataLoader.get_cards_by_type("neigong"):
+		var n: NeigongCardData = data as NeigongCardData
+		if n != null and n.gradation == level:
+			return n
+	return null
+
+
+## 重设敌方内功等级：怒气上限/内力随卡，HP 保持 test_boss 配置不变。
+func _apply_enemy_neigong_level(level: int) -> void:
+	var neigong: NeigongCardData = _find_neigong_by_gradation(level)
+	if neigong == null:
+		return
+	enemy.equipped_neigong = neigong
+	enemy.max_anger = max(10, 10 * neigong.gradation)
+	enemy.inner = neigong.neili
+	enemy.max_inner = neigong.neili
 
 
 # ——————————————————————————————
@@ -174,6 +199,7 @@ func _phase_1_refresh() -> void:
 	enemy.regen_inner(0)
 
 	# 敌方 AI 出牌选择
+	_log_hand_composition()
 	enemy_played_cards = enemy.choose_cards(current_distance)
 
 	# 敌方出牌真正结算：扣资源 + 移手牌到弃牌 + 启动冷却（修复无限复用）
@@ -370,6 +396,41 @@ func _update_insight() -> void:
 		insight_system.insight_value, insight_system.max_insight,
 		insight_system.get_stage_name(), insight_system.get_reveal_mode()
 	])
+
+
+## 打印双方手牌构成与数值（验证加权抽牌/内功联动/敌方等级）。
+func _log_hand_composition() -> void:
+	print("[手牌] 玩家:%s | 敌方:%s" % [_comp_str(player.hand), _comp_str(enemy.hand)])
+	print("[数值] 玩家出牌上限%d 可打%d | 敌方怒气上限%d 内力%d/%d" % [
+		player.max_cards_per_turn, _count_playable_player(),
+		enemy.max_anger, enemy.inner, enemy.max_inner
+	])
+
+
+func _comp_str(hand: Array[Card]) -> String:
+	var counts: Dictionary = { "伤": 0, "破": 0, "挡": 0, "神": 0, "怒": 0 }
+	for card in hand:
+		var cat: String = _cat_of(card)
+		if counts.has(cat):
+			counts[cat] = int(counts[cat]) + 1
+	return "伤%d 破%d 挡%d 神%d 怒%d" % [counts["伤"], counts["破"], counts["挡"], counts["神"], counts["怒"]]
+
+
+func _cat_of(card: Card) -> String:
+	if card.data is FightCardData:
+		var fc: FightCardData = card.data as FightCardData
+		if fc.sub_type == "伤" and fc.cost_a > 0:
+			return "怒"
+		return fc.sub_type
+	return ""
+
+
+func _count_playable_player() -> int:
+	var n: int = 0
+	for card in player.hand:
+		if card.can_play(player.inner, player.anger, current_distance, player.equipped_weapon):
+			n += 1
+	return n
 
 
 ## 敌方选中的牌真正结算：扣资源 + 移手牌到弃牌 + 启动冷却（修复无限复用）。

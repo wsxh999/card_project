@@ -98,7 +98,9 @@ func draw_cards(n: int) -> void:
 			_reshuffle_discard_into_deck()
 		if deck.is_empty():
 			break
-		hand.append(deck.pop_back())
+		var card: Card = DeckUtils.draw_weighted(deck)
+		if card != null:
+			hand.append(card)
 
 
 func _reshuffle_discard_into_deck() -> void:
