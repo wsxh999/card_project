@@ -69,6 +69,7 @@ signal card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapo
 @onready var equip_confirm_btn: Button     = $EquipmentPanel/VBox/ConfirmBtn
 @onready var equip_distance_spin: SpinBox  = $EquipmentPanel/VBox/DistanceSpin
 @onready var equip_move_tendency: OptionButton = $EquipmentPanel/VBox/MoveTendencyOption
+@onready var equip_enemy_neigong_level: SpinBox = $EquipmentPanel/VBox/EnemyNeigongLevelSpin
 
 # ——————————————————————————————
 #  Qinggong direction (phase 3)
@@ -357,6 +358,7 @@ func _on_turn_started(turn: int) -> void:
 	selected_qinggong_dir = ""
 	_refresh_resource_bars()
 	_refresh_hand_display()
+	_update_slot_visibility()
 	_clear_all_slots()
 	if turn_label:
 		turn_label.text = "回合 %d" % (turn + 1)
@@ -547,11 +549,15 @@ func _on_equip_confirm() -> void:
 
 	var initial_distance: int = int(equip_distance_spin.value) if equip_distance_spin else -1
 	var move_tendency: String = _move_tendency_string()
+	var enemy_neigong_level: int = int(equip_enemy_neigong_level.value) if equip_enemy_neigong_level else -1
 
 	battle_controller.confirm_equipment(
 		chosen_weapon, chosen_neigong, chosen_qinggong, deck_cards,
-		initial_distance, move_tendency
+		initial_distance, move_tendency, enemy_neigong_level
 	)
+
+	# 按可出牌数显隐出牌槽
+	_update_slot_visibility()
 
 
 ## Boss 移动倾向下拉 → 倾向字符串。
@@ -770,10 +776,10 @@ func _on_hand_card_clicked(p_card: Card) -> void:
 			character_detail.text = "「%s」无法出牌：%s" % [p_card.data.card_name, _get_unplayable_reason(p_card)]
 		return  # card is on cooldown, insufficient resources, weapon mismatch, or out of range
 
-	# 自动放入第一个空槽位
+	# 自动放入第一个可见的空槽位
 	var empty_slot: CardSlot = null
 	for slot in player_slots:
-		if not slot.has_card():
+		if slot.visible and not slot.has_card():
 			empty_slot = slot
 			break
 	if empty_slot == null:
@@ -907,6 +913,15 @@ func _update_distance_label(dist: int) -> void:
 # ——————————————————————————————
 #  Slot management
 # ——————————————————————————————
+
+## 按可出牌数显隐前 N 个玩家出牌槽（其余隐藏）。
+func _update_slot_visibility() -> void:
+	var max_cards: int = 4
+	if battle_controller.player != null:
+		max_cards = battle_controller.player.max_cards_per_turn
+	for i in range(player_slots.size()):
+		player_slots[i].visible = i < max_cards
+
 
 func _clear_all_slots() -> void:
 	for slot in enemy_slots:

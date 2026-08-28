@@ -194,6 +194,24 @@ layout_mode = 2
 [node name="Slot3" parent="BattleUI/PlayerSlots" unique_id=467943183 instance=ExtResource("3_p1qf1")]
 layout_mode = 2
 
+[node name="Slot4" parent="BattleUI/PlayerSlots" instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot5" parent="BattleUI/PlayerSlots" instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot6" parent="BattleUI/PlayerSlots" instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot7" parent="BattleUI/PlayerSlots" instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot8" parent="BattleUI/PlayerSlots" instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
+[node name="Slot9" parent="BattleUI/PlayerSlots" instance=ExtResource("3_p1qf1")]
+layout_mode = 2
+
 [node name="HandArea" type="ScrollContainer" parent="BattleUI" unique_id=102595287]
 layout_mode = 1
 anchors_preset = 8
@@ -260,6 +278,14 @@ step = 1.0
 [node name="MoveTendencyOption" type="OptionButton" parent="BattleUI/EquipmentPanel/VBox"]
 custom_minimum_size = Vector2(360, 40)
 layout_mode = 2
+
+[node name="EnemyNeigongLevelSpin" type="SpinBox" parent="BattleUI/EquipmentPanel/VBox"]
+custom_minimum_size = Vector2(360, 40)
+layout_mode = 2
+min_value = 1.0
+max_value = 6.0
+step = 1.0
+value = 3.0
 
 [node name="ConfirmBtn" type="Button" parent="BattleUI/EquipmentPanel/VBox" unique_id=630608441]
 custom_minimum_size = Vector2(360, 40)

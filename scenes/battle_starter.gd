@@ -158,7 +158,7 @@ func _auto_confirm_equipment(bc: BattleController) -> void:
 	var deck: Array[Card] = _build_deck(default_weapon, Card.Owner.PLAYER)
 	bc.confirm_equipment(
 		default_weapon, default_neigong, null, deck,
-		default_weapon.attack_range, "toward"
+		default_weapon.attack_range, "toward", 3
 	)
 
 
