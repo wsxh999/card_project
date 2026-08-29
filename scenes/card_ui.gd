@@ -41,8 +41,6 @@ var is_selected: bool = false
 var equipped_weapon: WeaponCardData = null  # for weapon-mismatch check
 var reveal_mode: String = "full"            # "back"/"glow"/"full"
 var _glow_tween: Tween = null
-var _scale_tween: Tween = null
-var _fan_z: int = 0
 
 
 func _ready() -> void:
@@ -75,20 +73,6 @@ func set_selected(selected: bool) -> void:
 	is_selected = selected
 	if select_border:
 		select_border.visible = selected
-	_animate_scale(1.25 if selected else 1.0)
-
-
-## 设置扇形 z 序（手牌扇形定位时调用）。
-func set_fan_z(z: int) -> void:
-	_fan_z = z
-	z_index = z
-
-
-func _animate_scale(target: float) -> void:
-	if _scale_tween != null and _scale_tween.is_valid():
-		_scale_tween.kill()
-	_scale_tween = create_tween()
-	_scale_tween.tween_property(self, "scale", Vector2(target, target), 0.15)
 
 
 ## Mark this card as already placed in a slot (grayed out, cannot be re-selected).
@@ -294,15 +278,11 @@ func _disconnect_card_signals() -> void:
 func _on_mouse_entered() -> void:
 	if card:
 		card_hovered.emit(card)
-	z_index = 1000
-	_animate_scale(1.25)
 
 
 func _on_mouse_exited() -> void:
 	if card:
 		card_unhovered.emit(card)
-	z_index = _fan_z
-	_animate_scale(1.25 if is_selected else 1.0)
 
 
 func _on_gui_input(event: InputEvent) -> void:
