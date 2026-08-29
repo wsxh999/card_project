@@ -33,6 +33,7 @@ const COLOR_NEIGONG := Color(1.0, 0.8, 0.2)  # 内功 yellow
 @onready var cd_label: Label       = $CDLabel
 @onready var banned_mark: Label    = $BannedMark  # "禁" indicator
 @onready var select_border: Panel  = $SelectBorder
+@onready var counter_hint: Panel  = $CounterHint
 @onready var card_back: ColorRect  = $CardBack
 
 # ——— state ———
@@ -90,16 +91,10 @@ func set_reveal_mode(mode: String) -> void:
 	_refresh_display()
 
 
-## 绝杀阶段克制提示高亮（绿色边框，独立于 selected 视觉）。
+## 绝杀阶段克制提示（细绿边框，独立视觉通道，不遮卡面）。
 func set_counter_hint(active: bool) -> void:
-	if select_border == null:
-		return
-	if active:
-		select_border.visible = true
-		select_border.modulate = Color(0.3, 1.0, 0.3, 1.0)
-	else:
-		select_border.visible = is_selected
-		select_border.modulate = Color.WHITE
+	if counter_hint:
+		counter_hint.visible = active
 
 
 # ——————————————————————————————
