@@ -439,6 +439,8 @@ func _on_settlement_complete(results: Array) -> void:
 	var player_total: int = 0
 	var enemy_total: int = 0
 	var played_count: int = 0
+	var counter_n: int = 0
+	var countered_n: int = 0
 	for i in range(results.size()):
 		var sr = results[i]
 		if sr == null:
@@ -449,11 +451,50 @@ func _on_settlement_complete(results: Array) -> void:
 		if sr_typed.player_card != null:
 			played_count += 1
 		_show_damage_popup(i, sr_typed)
+		if sr_typed.player_card != null and sr_typed.enemy_card != null:
+			var status: String = _counter_status(sr_typed)
+			if status == "counter":
+				counter_n += 1
+			elif status == "countered":
+				countered_n += 1
+			_log_counter_line(sr_typed, status)
 	_log("本回合你打出 %d 张牌：造成 [color=#ffd166]%d[/color] 伤害，受到 [color=#ef476f]%d[/color] 伤害" % [played_count, player_total, enemy_total])
+	if counter_n > 0 or countered_n > 0:
+		_log("本回合克制 [color=#7be495]%d[/color] 次 / 被克制 [color=#ef476f]%d[/color] 次" % [counter_n, countered_n])
 	_refresh_resource_bars()
 
 	# Flash slots with counter color coding
 	_flash_counter_results(results)
+
+
+## 克制成败判定（用于日志）。
+func _counter_status(sr: CounterSystem.SettlementResult) -> String:
+	if sr.is_distance_invalid:
+		return "invalid"
+	var p_sub: String = sr.player_card.get_sub_type()
+	var e_sub: String = sr.enemy_card.get_sub_type()
+	if CounterSystem.is_counter(p_sub, e_sub):
+		return "counter"
+	if CounterSystem.is_counter(e_sub, p_sub):
+		return "countered"
+	return "neutral"
+
+
+## 写一对卡的克制关系到战斗日志。
+func _log_counter_line(sr: CounterSystem.SettlementResult, status: String) -> void:
+	var p_name: String = sr.player_card.data.card_name
+	var e_name: String = sr.enemy_card.data.card_name
+	var p_sub: String = sr.player_card.get_sub_type()
+	var e_sub: String = sr.enemy_card.get_sub_type()
+	match status:
+		"counter":
+			_log("[color=#7be495]「你」%s(%s) → 克制 敌方 %s(%s) ✅[/color]" % [p_name, p_sub, e_name, e_sub])
+		"countered":
+			_log("[color=#ef476f]「你」%s(%s) → 被克制 敌方 %s(%s) ❌[/color]" % [p_name, p_sub, e_name, e_sub])
+		"invalid":
+			_log("[color=#888888]「你」%s(%s) ↷ 距离无效 敌方 %s(%s)[/color]" % [p_name, p_sub, e_name, e_sub])
+		_:
+			_log("[color=#ffffff]「你」%s(%s) — 中性 敌方 %s(%s)[/color]" % [p_name, p_sub, e_name, e_sub])
 
 
 func _on_battle_ended(winner: String) -> void:
@@ -841,7 +882,11 @@ func _refresh_placed_card_states() -> void:
 	for child in hand_container.get_children():
 		var cui: CardUI = child as CardUI
 		if cui and cui.card:
-			cui.set_used(_is_card_placed(cui.card))
+			# 挡卡是固定资源，不置灰（可再次选用）
+			if cui.card.get_sub_type() == "挡":
+				cui.set_used(false)
+			else:
+				cui.set_used(_is_card_placed(cui.card))
 
 
 ## 把选中手牌放入指定槽（含 can_play 校验；放置后清选中并发出信号）。
