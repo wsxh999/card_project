@@ -6,5 +6,6 @@
   "hand_mod": 5,
   "kill_window_turns": 2,
   "difficulty_mult": 1.0,
-  "neutral_gain_ratio": 0.25
+  "neutral_gain_ratio": 0.25,
+  "probe_gain_multiplier": 1.5
 }

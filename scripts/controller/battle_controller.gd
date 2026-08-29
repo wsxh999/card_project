@@ -279,8 +279,9 @@ func confirm_player_cards(cards: Array[Card], qinggong_direction: String = "") -
 				player.spend_inner(fc.cost_n)
 			if fc.cost_a > 0:
 				player.spend_anger(fc.cost_a)
-		# Move card from hand to played
-		player.play_card(card)
+		# 挡卡作为固定资源：不移出手牌、不冷却、不弃置（可反复打）
+		if card.get_sub_type() != "挡":
+			player.play_card(card)
 
 	player_cards_confirmed.emit()
 
@@ -400,6 +401,10 @@ func _update_insight() -> void:
 			else:
 				neutral_gain += base * insight_system.neutral_gain_ratio
 				neutral_n += 1
+
+	if insight_system.get_stage() == InsightSystem.Stage.PROBE:
+		counter_gain *= insight_system.probe_gain_multiplier
+		neutral_gain *= insight_system.probe_gain_multiplier
 
 	var gain: int = int(counter_gain + neutral_gain)
 	if gain > 0:

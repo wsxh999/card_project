@@ -25,6 +25,7 @@ var hand_mod: int = 5
 var kill_window_turns: int = 2
 var difficulty_mult: float = 1.0
 var neutral_gain_ratio: float = 0.25  ## 中性档 = 克制档 × 该比例
+var probe_gain_multiplier: float = 1.5  ## 试探阶段看破加成倍率
 
 
 func _init() -> void:
@@ -55,6 +56,7 @@ func _load_config() -> void:
 	kill_window_turns = int(cfg.get("kill_window_turns", kill_window_turns))
 	difficulty_mult = float(cfg.get("difficulty_mult", difficulty_mult))
 	neutral_gain_ratio = float(cfg.get("neutral_gain_ratio", neutral_gain_ratio))
+	probe_gain_multiplier = float(cfg.get("probe_gain_multiplier", probe_gain_multiplier))
 
 
 ## 增加看破值并检查阶段推进。
