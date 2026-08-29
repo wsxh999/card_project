@@ -57,8 +57,8 @@ signal card_recalled_from_slot(slot: CardSlot, card: Card)
 #  Hand area
 # ——————————————————————————————
 
-@onready var hand_container: HBoxContainer = $HandArea/HandContainer
-@onready var hand_scroll: ScrollContainer  = $HandArea
+@onready var hand_container: Control = $HandArea/HandContainer
+@onready var hand_area: Control      = $HandArea
 
 # ——————————————————————————————
 #  Equipment panel (phase 0)
@@ -116,6 +116,11 @@ signal card_recalled_from_slot(slot: CardSlot, card: Card)
 
 var selected_qinggong_dir: String = ""        ## "pull" / "push" / ""
 var selected_hand_card: Card = null           ## 当前选中的手牌（点牌选槽）
+
+const HAND_CARD_SIZE := Vector2(120, 170)     ## 手牌卡片尺寸
+const SLOT_SIZE := Vector2(130, 180)          ## 出牌槽尺寸
+const HAND_FAN_RADIUS := 300.0                ## 手牌扇形半径
+const HAND_MAX_ANGLE := 120.0                 ## 手牌扇形总张角上限（度）
 var available_weapons: Array[WeaponCardData] = []
 var available_neigongs: Array[NeigongCardData] = []
 var available_qinggongs: Array[QinggongCardData] = []
@@ -193,6 +198,7 @@ func _collect_slot_references() -> void:
 		push_warning("BattleUI: PlayerSlots container not found — player slots empty")
 
 	print("BattleUI: collected %d enemy slots, %d player slots" % [enemy_slots.size(), player_slots.size()])
+	_layout_slots()
 
 
 func _set_initial_visibility() -> void:
@@ -751,6 +757,8 @@ func _refresh_hand_display() -> void:
 		var card_ui: CardUI = _create_card_ui(card, weapon)
 		hand_container.add_child(card_ui)
 
+	_layout_hand_fan()
+
 
 func _create_card_ui(card: Card, weapon: WeaponCardData) -> CardUI:
 	var card_ui: CardUI = _create_card_ui_node()
@@ -944,6 +952,64 @@ func _update_distance_label(dist: int) -> void:
 # ——————————————————————————————
 #  Slot management
 # ——————————————————————————————
+
+## 手牌扇形定位：卡片绕底部圆弧排布，右侧 z 递增（右侧在上）。
+func _layout_hand_fan() -> void:
+	var children: Array[Node] = hand_container.get_children()
+	var n: int = children.size()
+	if n == 0:
+		return
+
+	var angle_per: float = 14.0
+	var total_angle: float = float(n - 1) * angle_per
+	if total_angle > HAND_MAX_ANGLE:
+		total_angle = HAND_MAX_ANGLE
+		if n > 1:
+			angle_per = total_angle / float(n - 1)
+
+	var cw: float = hand_container.size.x if hand_container.size.x > 0.0 else 1280.0
+	var center: Vector2 = Vector2(cw * 0.5, hand_container.size.y + 140.0)
+
+	for i in range(n):
+		var child: CardUI = children[i] as CardUI
+		if child == null:
+			continue
+		var ang_deg: float = -total_angle * 0.5 + float(i) * angle_per
+		var ang_rad: float = deg_to_rad(ang_deg)
+		var card_center: Vector2 = center + Vector2(sin(ang_rad), -cos(ang_rad)) * HAND_FAN_RADIUS
+		child.size = HAND_CARD_SIZE
+		child.position = card_center - HAND_CARD_SIZE * 0.5
+		child.pivot_offset = HAND_CARD_SIZE * 0.5
+		child.rotation = ang_rad
+		child.set_fan_z(i)
+
+
+## 出牌槽重叠定位：横向重叠（每槽偏移 ~45% 槽宽），10 槽不溢出。
+func _layout_slots() -> void:
+	_layout_slot_group(player_slots)
+	_layout_slot_group(enemy_slots)
+
+
+func _layout_slot_group(slots: Array[CardSlot]) -> void:
+	var n: int = slots.size()
+	if n == 0:
+		return
+	var step: float = SLOT_SIZE.x * 0.45
+	var total_w: float = SLOT_SIZE.x + float(n - 1) * step
+	var container: Control = slots[0].get_parent() as Control
+	var cw: float = 700.0
+	var ch: float = 190.0
+	if container != null and container.size.x > 0.0:
+		cw = container.size.x
+		ch = container.size.y
+	var start_x: float = (cw - total_w) * 0.5
+	var cy: float = (ch - SLOT_SIZE.y) * 0.5
+	for i in range(n):
+		var slot: CardSlot = slots[i]
+		slot.size = SLOT_SIZE
+		slot.position = Vector2(start_x + float(i) * step, cy)
+		slot.z_index = i
+
 
 ## 按可出牌数显隐前 N 个出牌槽（玩家/敌方，其余隐藏）。
 func _update_slot_visibility() -> void:
