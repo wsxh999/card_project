@@ -26,7 +26,7 @@ func _ready() -> void:
 		_personality_from_string(str(boss_cfg["personality"])),
 		boss_weapon, boss_neigong
 	)
-	enemy.max_cards_per_turn = int(boss_cfg["max_cards_per_turn"])
+	# max_cards_per_turn 由 init_from_template 按内功 gradation 派生（不再写死配置值）
 	enemy.scripted_pattern = _string_array(boss_cfg.get("pattern", []) as Array)
 	enemy.init_deck(
 		_build_deck(boss_weapon, Card.Owner.ENEMY),

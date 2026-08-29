@@ -174,6 +174,7 @@ func _apply_enemy_neigong_level(level: int) -> void:
 	enemy.inner = neigong.neili
 	enemy.max_inner = neigong.neili
 	enemy.draw_per_turn = DeckUtils.draw_per_turn_for_gradation(neigong.gradation)
+	enemy.max_cards_per_turn = DeckUtils.cards_per_turn_for_gradation(neigong.gradation)
 
 
 # ——————————————————————————————
