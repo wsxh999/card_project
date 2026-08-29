@@ -28,7 +28,7 @@ gdscript/warnings/inference_on_variant=0
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode=1
-window/stretch/aspect=2
+window/stretch/aspect=1
 
 [physics]
 

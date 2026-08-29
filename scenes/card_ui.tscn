@@ -28,7 +28,7 @@ offset_right = 0.0
 offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
-custom_minimum_size = Vector2(126, 176)
+custom_minimum_size = Vector2(120, 168)
 script = ExtResource("1_5x102")
 
 [node name="CardBG" type="Panel" parent="." unique_id=426828668]
