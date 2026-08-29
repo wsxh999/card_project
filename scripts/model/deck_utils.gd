@@ -5,6 +5,7 @@ class_name DeckUtils extends RefCounted
 
 static var _draw_weights: Dictionary = {}
 static var _cards_per_turn: Dictionary = {}
+static var _draw_per_turn: Dictionary = {}
 static var _loaded: bool = false
 
 
@@ -55,6 +56,15 @@ static func cards_per_turn_for_gradation(gradation: int) -> int:
 	return 2
 
 
+## 按内功等级查每回合抽牌数（缺失回退 1）。
+static func draw_per_turn_for_gradation(gradation: int) -> int:
+	_ensure_loaded()
+	var key: String = str(gradation)
+	if _draw_per_turn.has(key):
+		return clampi(int(_draw_per_turn[key]), 1, 10)
+	return 1
+
+
 static func _category_of(card: Card) -> String:
 	if card.data is FightCardData:
 		var fc: FightCardData = card.data as FightCardData
@@ -89,3 +99,6 @@ static func _ensure_loaded() -> void:
 	var cpt: Variant = cfg.get("cards_per_turn_by_gradation", {})
 	if cpt is Dictionary:
 		_cards_per_turn = cpt as Dictionary
+	var dpt: Variant = cfg.get("draw_per_turn_by_gradation", {})
+	if dpt is Dictionary:
+		_draw_per_turn = dpt as Dictionary

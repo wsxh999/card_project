@@ -173,6 +173,7 @@ func _apply_enemy_neigong_level(level: int) -> void:
 	enemy.max_anger = max(10, 10 * neigong.gradation)
 	enemy.inner = neigong.neili
 	enemy.max_inner = neigong.neili
+	enemy.draw_per_turn = DeckUtils.draw_per_turn_for_gradation(neigong.gradation)
 
 
 # ——————————————————————————————
@@ -375,24 +376,36 @@ func _defender_rage_base(defender_sub: String, attacker_sub: String) -> int:
 
 ## 看破值累积：统计本回合玩家克制成功的牌数，换算看破增量并记录日志。
 func _update_insight() -> void:
-	var counter_count: int = 0
-	for result in settlement_results:
-		var sr: CounterSystem.SettlementResult = result as CounterSystem.SettlementResult
-		if sr.player_card != null and sr.enemy_card != null:
-			if CounterSystem.is_counter(sr.player_card.get_sub_type(), sr.enemy_card.get_sub_type()):
-				counter_count += 1
-
 	var played_count: int = player_played_cards.size()
-	var gain: int = 0
-	if counter_count > 0 and played_count > 0:
-		gain = int(
-			float(counter_count) * float(insight_system.base_gain) * float(insight_system.hand_mod)
-			/ float(played_count) * insight_system.difficulty_mult
-		)
+	var counter_n: int = 0
+	var neutral_n: int = 0
+	var countered_n: int = 0
+	var counter_gain: float = 0.0
+	var neutral_gain: float = 0.0
+
+	if played_count > 0:
+		var base: float = float(insight_system.base_gain) * float(insight_system.hand_mod) / float(played_count) * insight_system.difficulty_mult
+		for result in settlement_results:
+			var sr: CounterSystem.SettlementResult = result as CounterSystem.SettlementResult
+			if sr.player_card == null or sr.enemy_card == null:
+				continue  # 一方无牌不计看破
+			var p_sub: String = sr.player_card.get_sub_type()
+			var e_sub: String = sr.enemy_card.get_sub_type()
+			if CounterSystem.is_counter(p_sub, e_sub):
+				counter_gain += base
+				counter_n += 1
+			elif CounterSystem.is_counter(e_sub, p_sub):
+				countered_n += 1  # 被克 → 0
+			else:
+				neutral_gain += base * insight_system.neutral_gain_ratio
+				neutral_n += 1
+
+	var gain: int = int(counter_gain + neutral_gain)
+	if gain > 0:
 		insight_system.add_insight(gain)
 
-	print("[看破] 克制%d张/出%d张 → 增益%d | 值%d/%d 阶段%s 揭示%s" % [
-		counter_count, played_count, gain,
+	print("[看破] 克制%d 中性%d 被克%d | 增益%d(克制%.1f+中性%.1f) | 值%d/%d 阶段%s 揭示%s" % [
+		counter_n, neutral_n, countered_n, gain, counter_gain, neutral_gain,
 		insight_system.insight_value, insight_system.max_insight,
 		insight_system.get_stage_name(), insight_system.get_reveal_mode()
 	])
@@ -401,8 +414,8 @@ func _update_insight() -> void:
 ## 打印双方手牌构成与数值（验证加权抽牌/内功联动/敌方等级）。
 func _log_hand_composition() -> void:
 	print("[手牌] 玩家:%s | 敌方:%s" % [_comp_str(player.hand), _comp_str(enemy.hand)])
-	print("[数值] 玩家出牌上限%d 可打%d | 敌方怒气上限%d 内力%d/%d" % [
-		player.max_cards_per_turn, _count_playable_player(),
+	print("[数值] 玩家出牌上限%d 抽%d 可打%d | 敌方怒气上限%d 内力%d/%d" % [
+		player.max_cards_per_turn, player.draw_per_turn, _count_playable_player(),
 		enemy.max_anger, enemy.inner, enemy.max_inner
 	])
 
@@ -473,9 +486,9 @@ func _phase_6_turn_end() -> void:
 	# 看破绝杀倒计时
 	insight_system.tick_turn_end()
 
-	# Draw cards for next turn
-	player.draw_cards(1)
-	enemy.draw_cards(1)
+	# Draw cards for next turn（抽牌数随内功等级）
+	player.draw_cards(player.draw_per_turn)
+	enemy.draw_cards(enemy.draw_per_turn)
 
 
 # ——————————————————————————————

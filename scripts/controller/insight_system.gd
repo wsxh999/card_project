@@ -24,6 +24,7 @@ var base_gain: int = 10
 var hand_mod: int = 5
 var kill_window_turns: int = 2
 var difficulty_mult: float = 1.0
+var neutral_gain_ratio: float = 0.25  ## 中性档 = 克制档 × 该比例
 
 
 func _init() -> void:
@@ -53,6 +54,7 @@ func _load_config() -> void:
 	hand_mod = int(cfg.get("hand_mod", hand_mod))
 	kill_window_turns = int(cfg.get("kill_window_turns", kill_window_turns))
 	difficulty_mult = float(cfg.get("difficulty_mult", difficulty_mult))
+	neutral_gain_ratio = float(cfg.get("neutral_gain_ratio", neutral_gain_ratio))
 
 
 ## 增加看破值并检查阶段推进。

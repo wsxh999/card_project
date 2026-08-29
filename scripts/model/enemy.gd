@@ -46,6 +46,7 @@ var current_weights: Dictionary = {}
 # ——— cards per turn ———
 var max_cards_per_turn: int = 1
 var _hand_limit: int = 0  ## 手牌上限（0=不限）
+var draw_per_turn: int = 1  ## 每回合抽牌数（跟随内功 gradation）
 
 # ——— scripted pattern（固定出牌模式，测试 Boss 用；空数组=走 AI 权重）———
 var scripted_pattern: Array[String] = []
@@ -74,6 +75,7 @@ func init_from_template(hp_val: int, max_hp_val: int, inner_val: int, max_inner_
 	if neigong:
 		equipped_neigong = neigong
 		max_anger = max(10, 10 * neigong.gradation)  ## 怒气上限与内功等级（gradation）挂钩
+		draw_per_turn = DeckUtils.draw_per_turn_for_gradation(neigong.gradation)
 
 
 func init_deck(cards: Array[Card], initial_draw: int = -1, hand_limit: int = 0) -> void:

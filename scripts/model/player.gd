@@ -34,6 +34,7 @@ var max_meridian_slots: int = 1
 # ——— hand / draw limits (affected by neigong cpsx) ———
 var max_hand_size: int = 5
 var max_cards_per_turn: int = 4  ## 每回合最多出牌数（对齐 UI 4 个出牌槽）
+var draw_per_turn: int = 1       ## 每回合抽牌数（随内功 gradation）
 
 # ——— status effects ———
 ## Each entry: { type: String, value: float, duration: int }
@@ -64,6 +65,7 @@ func equip_neigong(neigong: NeigongCardData) -> void:
 	max_anger = max(10, 10 * neigong.gradation)  ## 怒气上限与内功等级（gradation）挂钩
 	max_hand_size = neigong.cpsx
 	max_cards_per_turn = DeckUtils.cards_per_turn_for_gradation(neigong.gradation)
+	draw_per_turn = DeckUtils.draw_per_turn_for_gradation(neigong.gradation)
 	equipment_changed.emit()
 
 func equip_qinggong(qinggong: QinggongCardData) -> void:
