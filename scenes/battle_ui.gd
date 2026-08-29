@@ -977,6 +977,7 @@ func _layout_hand_fan() -> void:
 		var ang_deg: float = -total_angle * 0.5 + float(i) * angle_per
 		var ang_rad: float = deg_to_rad(ang_deg)
 		var card_center: Vector2 = center + Vector2(sin(ang_rad), -cos(ang_rad)) * HAND_FAN_RADIUS
+		child.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		child.size = HAND_CARD_SIZE
 		child.position = card_center - HAND_CARD_SIZE * 0.5
 		child.pivot_offset = HAND_CARD_SIZE * 0.5
@@ -1006,6 +1007,7 @@ func _layout_slot_group(slots: Array[CardSlot]) -> void:
 	var cy: float = (ch - SLOT_SIZE.y) * 0.5
 	for i in range(n):
 		var slot: CardSlot = slots[i]
+		slot.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		slot.size = SLOT_SIZE
 		slot.position = Vector2(start_x + float(i) * step, cy)
 		slot.z_index = i
