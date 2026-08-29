@@ -90,6 +90,20 @@ func init_deck(cards: Array[Card], initial_draw: int = -1) -> void:
 	discard.clear()
 	var draw_n: int = initial_draw if initial_draw > 0 else min(max_hand_size, deck.size())
 	draw_cards(draw_n)
+	_ensure_block_card_in_hand()
+
+
+## 挡卡是固定资源：确保手牌恒有 1 张挡卡（若初始抽牌未抽到，则从牌堆取出放入手牌）。
+func _ensure_block_card_in_hand() -> void:
+	for card in hand:
+		if card.get_sub_type() == "挡":
+			return  # 已有挡卡
+	for i in range(deck.size() - 1, -1, -1):
+		if deck[i].get_sub_type() == "挡":
+			hand.append(deck[i])
+			deck.remove_at(i)
+			hand_changed.emit()
+			return
 
 
 func draw_cards(n: int) -> void:

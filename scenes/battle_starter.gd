@@ -33,6 +33,8 @@ func _ready() -> void:
 		int(boss_cfg.get("initial_draw", -1)),
 		int(boss_cfg.get("hand_limit", 0))
 	)
+	# 挡卡是固定资源：确保敌方手牌有 1 张挡卡（pattern 需要时能用）
+	_ensure_block_in_hand(enemy.hand, enemy.deck)
 
 	# 2. Create Player（装备/牌组在整备确认时设置）
 	var player: Player = Player.new()
@@ -165,12 +167,32 @@ func _auto_confirm_equipment(bc: BattleController) -> void:
 func _build_deck(weapon: WeaponCardData, card_owner: Card.Owner) -> Array[Card]:
 	var all_wuxue: Array[BaseCardData] = DataLoader.get_cards_by_type("wuxue")
 	var deck: Array[Card] = []
+	var best_block: FightCardData = null
 	for data: BaseCardData in all_wuxue:
 		var fc: FightCardData = data as FightCardData
 		if fc == null:
 			continue
 		# Include if unrestricted (weapon=="") or matches the equipped weapon
 		if fc.weapon == "" or (weapon and fc.weapon == weapon.weapon):
+			# 挡卡是固定资源：只保留 1 张（gradation 最高的那张）
+			if fc.sub_type == "挡":
+				if best_block == null or fc.gradation > best_block.gradation:
+					best_block = fc
+				continue
 			deck.append(Card.new(data, card_owner))
+	if best_block != null:
+		deck.append(Card.new(best_block, card_owner))
 	deck.shuffle()
 	return deck
+
+
+## 挡卡是固定资源：确保手牌有 1 张挡卡（若未抽到则从牌堆取出放入手牌）。
+func _ensure_block_in_hand(hand: Array[Card], deck: Array[Card]) -> void:
+	for card in hand:
+		if card.get_sub_type() == "挡":
+			return
+	for i in range(deck.size() - 1, -1, -1):
+		if deck[i].get_sub_type() == "挡":
+			hand.append(deck[i])
+			deck.remove_at(i)
+			return

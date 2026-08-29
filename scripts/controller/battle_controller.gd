@@ -461,7 +461,9 @@ func _commit_enemy_cards() -> void:
 				enemy.spend_inner(fc.cost_n)
 			if fc.cost_a > 0:
 				enemy.spend_anger(fc.cost_a)
-		enemy.play_card(card)
+		# 挡卡是固定资源：不移出手牌、不冷却、不弃置（可反复用）
+		if card.get_sub_type() != "挡":
+			enemy.play_card(card)
 
 
 # ——————————————————————————————

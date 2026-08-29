@@ -871,6 +871,9 @@ func _on_hand_card_unhovered(_p_card: Card) -> void:
 
 ## Whether [param p_card] is currently placed in one of the player slots.
 func _is_card_placed(p_card: Card) -> bool:
+	# 挡卡是固定资源：恒视为"在手牌可再选"，可被放入多个出牌槽
+	if p_card.get_sub_type() == "挡":
+		return false
 	for slot in player_slots:
 		if slot.filled_card == p_card:
 			return true
@@ -905,7 +908,9 @@ func _place_selected_to_slot(slot: CardSlot) -> void:
 
 	slot.place_card(card)
 	slot.set_equipped_weapon(player_ref.equipped_weapon)
-	selected_hand_card = null
+	# 挡卡是固定资源：入槽后保持选中，便于快速再放入另一个槽
+	if card.get_sub_type() != "挡":
+		selected_hand_card = null
 	_refresh_hand_selection()
 	_refresh_placed_card_states()
 	card_placed_to_slot.emit(slot, card)
@@ -1135,12 +1140,20 @@ func _flash_slot(slot: CardSlot, color: Color) -> void:
 func _build_starter_deck(weapon: WeaponCardData) -> Array[Card]:
 	var all_wuxue: Array[BaseCardData] = DataLoader.get_cards_by_type("wuxue")
 	var deck: Array[Card] = []
+	var best_block: FightCardData = null
 	for data in all_wuxue:
 		var fc: FightCardData = data as FightCardData
 		if fc == null:
 			continue
 		if fc.weapon == "" or (weapon and fc.weapon == weapon.weapon):
+			# 挡卡是固定资源：只保留 1 张（gradation 最高的那张）
+			if fc.sub_type == "挡":
+				if best_block == null or fc.gradation > best_block.gradation:
+					best_block = fc
+				continue
 			deck.append(Card.new(data, Card.Owner.PLAYER))
+	if best_block != null:
+		deck.append(Card.new(best_block, Card.Owner.PLAYER))
 	# Shuffle and return
 	deck.shuffle()
 	return deck
