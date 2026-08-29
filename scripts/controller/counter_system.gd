@@ -30,6 +30,10 @@ class SettlementResult:
 	var result_type: String = ""      ## "counter_full", "counter_advantage", "neutral",
 									  ## "counter_disadvantage", "counter_failed",
 									  ## "distance_invalid", "qi_effect"
+	var player_failed: String = ""      ## 玩家卡失效原因 "stun"/"resource"，空=正常
+	var enemy_failed: String = ""       ## 敌方卡失效原因 "stun"/"resource"，空=正常
+	var failed_player_card: Card = null ## 失效的玩家卡（player_card 已置 null，供日志）
+	var failed_enemy_card: Card = null  ## 失效的敌方卡
 
 	func get_player_damage_int() -> int:
 		return max(int(player_damage), 0)

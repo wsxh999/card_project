@@ -200,12 +200,9 @@ func _phase_1_refresh() -> void:
 	player.regen_inner(extra_regen)
 	enemy.regen_inner(0)
 
-	# 敌方 AI 出牌选择
+	# 敌方 AI 出牌选择（扣资源/玩牌推迟到结算阶段逐卡执行）
 	_log_hand_composition()
 	enemy_played_cards = enemy.choose_cards(current_distance)
-
-	# 敌方出牌真正结算：扣资源 + 移手牌到弃牌 + 启动冷却（修复无限复用）
-	_commit_enemy_cards()
 
 	# 敌方根据 AI 类型移动
 	_enemy_auto_move()
@@ -239,25 +236,12 @@ func _phase_3_player_response() -> void:
 ## [param cards] — the cards the player chose to play this turn.
 ## [param qinggong_direction] — "pull" (拉近) or "push" (拉远), or "" for none.
 func confirm_player_cards(cards: Array[Card], qinggong_direction: String = "") -> void:
-	# 每回合最多出 max_cards_per_turn 张牌（当前=4，对应4个槽位），防御性截断
+	# 每回合最多出 max_cards_per_turn 张牌（对应出牌槽数），防御性截断
 	var to_play: Array[Card] = cards
 	if to_play.size() > player.max_cards_per_turn:
 		to_play = to_play.slice(0, player.max_cards_per_turn)
 
-	# 防御性资源校验：多张牌总消耗不能超过当前值，否则取消出牌
-	var need_inner: int = 0
-	var need_anger: int = 0
-	for card in to_play:
-		if card.data is FightCardData:
-			var fc: FightCardData = card.data as FightCardData
-			if fc.cost_n > 0:
-				need_inner += fc.cost_n
-			if fc.cost_a > 0:
-				need_anger += fc.cost_a
-	if need_inner > player.inner or need_anger > player.anger:
-		push_warning("BattleController.confirm_player_cards: 资源不足，取消出牌")
-		return
-
+	# 只登记选中卡，不预扣资源/不玩牌：扣资源与玩牌（移手牌/冷却/弃置）推迟到结算阶段逐卡执行
 	player_played_cards = to_play.duplicate()
 
 	# Apply qinggong direction change（每回合最多用 1 次；无轻功卡时默认移动量 ±1）
@@ -271,18 +255,6 @@ func confirm_player_cards(cards: Array[Card], qinggong_direction: String = "") -
 		_qinggong_used_this_turn = true
 		distance_changed.emit(current_distance)
 
-	# Deduct resources for each played card
-	for card in to_play:
-		if card.data is FightCardData:
-			var fc: FightCardData = card.data as FightCardData
-			if fc.cost_n > 0:
-				player.spend_inner(fc.cost_n)
-			if fc.cost_a > 0:
-				player.spend_anger(fc.cost_a)
-		# 挡卡作为固定资源：不移出手牌、不冷却、不弃置（可反复打）
-		if card.get_sub_type() != "挡":
-			player.play_card(card)
-
 	player_cards_confirmed.emit()
 
 
@@ -291,31 +263,78 @@ func confirm_player_cards(cards: Array[Card], qinggong_direction: String = "") -
 # ——————————————————————————————
 
 func _phase_4_settlement() -> void:
-	settlement_results = counter_system.resolve_turn(
-		player_played_cards, enemy_played_cards, current_distance, player, enemy
-	)
+	settlement_results.clear()
+	var n: int = max(player_played_cards.size(), enemy_played_cards.size())
 
 	print("[回合%d] 距离%d 玩家出%d张 敌方出%d张" % [
 		turn_number + 1, current_distance, player_played_cards.size(), enemy_played_cards.size()
 	])
 
-	for result in settlement_results:
-		var sr: CounterSystem.SettlementResult = result as CounterSystem.SettlementResult
+	for i in range(n):
+		var pc: Card = player_played_cards[i] if i < player_played_cards.size() else null
+		var ec: Card = enemy_played_cards[i] if i < enemy_played_cards.size() else null
 
-		# Apply damage（修正方向：player_damage=玩家对敌方 → 敌方受击；enemy_damage=敌方对玩家 → 玩家受击）
+		# a. 僵直检查：stun 剩余>0 → 本张卡失效回手（不扣资源）
+		var pc_fail: String = ""
+		var ec_fail: String = ""
+		if pc != null and player.is_stunned():
+			pc_fail = "stun"
+			print("  [僵直] 玩家「%s」失效回手" % pc.data.card_name)
+			pc = null
+		if ec != null and enemy.is_stunned():
+			ec_fail = "stun"
+			print("  [僵直] 敌方「%s」失效回手" % ec.data.card_name)
+			ec = null
+
+		# b. 资源检查：本卡费用 > 当前剩余 → 失效回手；否则逐卡扣除
+		if pc != null and not _try_spend_card_cost(player, pc):
+			pc_fail = "resource"
+			print("  [资源] 玩家「%s」内力/怒气不足失效回手" % pc.data.card_name)
+			pc = null
+		if ec != null and not _try_spend_card_cost(enemy, ec):
+			ec_fail = "resource"
+			print("  [资源] 敌方「%s」内力/怒气不足失效回手" % ec.data.card_name)
+			ec = null
+
+		# c. 结算（判克制/伤害/怒气）
+		var sr: CounterSystem.SettlementResult = counter_system.resolve_pair(pc, ec, current_distance, player, enemy)
+		sr.player_failed = pc_fail
+		sr.enemy_failed = ec_fail
+		if pc_fail != "":
+			sr.failed_player_card = player_played_cards[i]
+		if ec_fail != "":
+			sr.failed_enemy_card = enemy_played_cards[i]
+		settlement_results.append(sr)
+
+		# d. 破克挡 → 僵直（双方对称）
+		if pc != null and ec != null:
+			var p_sub: String = pc.get_sub_type()
+			var e_sub: String = ec.get_sub_type()
+			if p_sub == "破" and e_sub == "挡":
+				enemy.apply_stun(2)
+				print("  [破克挡] 敌方「%s(挡)」被玩家「%s(破)」克制 → 敌方僵直" % [ec.data.card_name, pc.data.card_name])
+			elif p_sub == "挡" and e_sub == "破":
+				player.apply_stun(2)
+				print("  [破克挡] 玩家「%s(挡)」被敌方「%s(破)」克制 → 玩家僵直" % [pc.data.card_name, ec.data.card_name])
+
+		# 伤害应用（逐卡）
 		if sr.get_player_damage_int() > 0:
 			enemy.take_damage(sr.get_player_damage_int())
-
 		if sr.get_enemy_damage_int() > 0:
 			player.take_damage(sr.get_enemy_damage_int())
 
-		# ——— 怒气获取（最终公式，与伤害系数无关；距离无效不触发）———
+		# 怒气获取（逐卡，与伤害系数无关；距离无效不触发）
 		_apply_rage(sr)
+
+		# e. 消耗/回手：成功卡 → play_card（移手牌/冷却/弃置）；失效卡留在手牌
+		if pc != null and pc.get_sub_type() != "挡":
+			player.play_card(pc)
+		if ec != null and ec.get_sub_type() != "挡":
+			enemy.play_card(ec)
 
 		# Record enemy card types for AI memory (counter-prediction)
 		if sr.player_card != null:
 			enemy.last_player_card_types.append(sr.player_card.get_sub_type())
-		# Keep only last 4 types
 		while enemy.last_player_card_types.size() > 4:
 			enemy.last_player_card_types.pop_front()
 
@@ -378,7 +397,13 @@ func _defender_rage_base(defender_sub: String, attacker_sub: String) -> int:
 
 ## 看破值累积：统计本回合玩家克制成功的牌数，换算看破增量并记录日志。
 func _update_insight() -> void:
-	var played_count: int = player_played_cards.size()
+	# played_count = 实际打出（未失效回手）的玩家卡数
+	var played_count: int = 0
+	for result in settlement_results:
+		var r: CounterSystem.SettlementResult = result as CounterSystem.SettlementResult
+		if r.player_card != null:
+			played_count += 1
+
 	var counter_n: int = 0
 	var neutral_n: int = 0
 	var countered_n: int = 0
@@ -452,18 +477,24 @@ func _count_playable_player() -> int:
 	return n
 
 
-## 敌方选中的牌真正结算：扣资源 + 移手牌到弃牌 + 启动冷却（修复无限复用）。
-func _commit_enemy_cards() -> void:
-	for card in enemy_played_cards:
-		if card.data is FightCardData:
-			var fc: FightCardData = card.data as FightCardData
-			if fc.cost_n > 0:
-				enemy.spend_inner(fc.cost_n)
-			if fc.cost_a > 0:
-				enemy.spend_anger(fc.cost_a)
-		# 挡卡是固定资源：不移出手牌、不冷却、不弃置（可反复用）
-		if card.get_sub_type() != "挡":
-			enemy.play_card(card)
+## 逐卡扣资源：本卡费用 > 当前剩余内力/怒气 → 返回 false（不扣）；否则扣除并返回 true。
+## [param actor] 为 Player 或 Enemy（均有 inner/anger/spend_inner/spend_anger）。
+func _try_spend_card_cost(actor, card: Card) -> bool:
+	var need_inner: int = 0
+	var need_anger: int = 0
+	if card.data is FightCardData:
+		var fc: FightCardData = card.data as FightCardData
+		if fc.cost_n > 0:
+			need_inner = fc.cost_n
+		if fc.cost_a > 0:
+			need_anger = fc.cost_a
+	if need_inner > actor.inner or need_anger > actor.anger:
+		return false
+	if need_inner > 0:
+		actor.spend_inner(need_inner)
+	if need_anger > 0:
+		actor.spend_anger(need_anger)
+	return true
 
 
 # ——————————————————————————————

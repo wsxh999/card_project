@@ -229,6 +229,23 @@ func add_status_effect(type: String, value: float, duration: int) -> void:
 	status_effects.append({ "type": type, "value": value, "duration": duration })
 
 
+## 是否处于僵直状态（stun 剩余 > 0）。
+func is_stunned() -> bool:
+	for eff in status_effects:
+		if eff["type"] == "stun" and int(eff["duration"]) > 0:
+			return true
+	return false
+
+
+## 施加僵直（覆盖旧僵直，避免叠加）。
+func apply_stun(duration: int) -> void:
+	for i in range(status_effects.size() - 1, -1, -1):
+		if status_effects[i]["type"] == "stun":
+			status_effects.remove_at(i)
+	status_effects.append({ "type": "stun", "value": 0, "duration": duration })
+	stat_changed.emit()
+
+
 ## Check combat-end conditions.
 func is_dead() -> bool:
 	return hp <= 0

@@ -451,6 +451,10 @@ func _on_settlement_complete(results: Array) -> void:
 		if sr_typed.player_card != null:
 			played_count += 1
 		_show_damage_popup(i, sr_typed)
+		if sr_typed.player_failed != "":
+			_log_fail_line(sr_typed.failed_player_card, sr_typed.player_failed, true)
+		if sr_typed.enemy_failed != "":
+			_log_fail_line(sr_typed.failed_enemy_card, sr_typed.enemy_failed, false)
 		if sr_typed.player_card != null and sr_typed.enemy_card != null:
 			var status: String = _counter_status(sr_typed)
 			if status == "counter":
@@ -478,6 +482,16 @@ func _counter_status(sr: CounterSystem.SettlementResult) -> String:
 	if CounterSystem.is_counter(e_sub, p_sub):
 		return "countered"
 	return "neutral"
+
+
+## 写失效卡（僵直/资源不足回手）到战斗日志。
+func _log_fail_line(card: Card, reason: String, is_player: bool) -> void:
+	if card == null:
+		return
+	var who: String = "「你」" if is_player else "敌方"
+	var label: String = "僵直" if reason == "stun" else "资源不足"
+	var color: String = "#ffa07a" if reason == "stun" else "#ffb347"
+	_log("[color=%s]%s%s 因%s失效（回手）[/color]" % [color, who, card.data.card_name, label])
 
 
 ## 写一对卡的克制关系到战斗日志。
