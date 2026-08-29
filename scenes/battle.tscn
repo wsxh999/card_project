@@ -268,6 +268,11 @@ layout_mode = 2
 custom_minimum_size = Vector2(360, 40)
 layout_mode = 2
 
+[node name="DistanceSpinLabel" type="Label" parent="BattleUI/EquipmentPanel/VBox"]
+custom_minimum_size = Vector2(360, 24)
+layout_mode = 2
+text = "初始距离（1-8）"
+
 [node name="DistanceSpin" type="SpinBox" parent="BattleUI/EquipmentPanel/VBox"]
 custom_minimum_size = Vector2(360, 40)
 layout_mode = 2
@@ -279,13 +284,14 @@ step = 1.0
 custom_minimum_size = Vector2(360, 40)
 layout_mode = 2
 
-[node name="EnemyNeigongLevelSpin" type="SpinBox" parent="BattleUI/EquipmentPanel/VBox"]
+[node name="EnemyNeigongLevelLabel" type="Label" parent="BattleUI/EquipmentPanel/VBox"]
+custom_minimum_size = Vector2(360, 24)
+layout_mode = 2
+text = "敌方内功等级"
+
+[node name="EnemyNeigongLevelOption" type="OptionButton" parent="BattleUI/EquipmentPanel/VBox"]
 custom_minimum_size = Vector2(360, 40)
 layout_mode = 2
-min_value = 1.0
-max_value = 6.0
-step = 1.0
-value = 3.0
 
 [node name="ConfirmBtn" type="Button" parent="BattleUI/EquipmentPanel/VBox" unique_id=630608441]
 custom_minimum_size = Vector2(360, 40)

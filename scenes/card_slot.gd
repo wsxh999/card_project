@@ -73,13 +73,8 @@ func _on_gui_input(event: InputEvent) -> void:
 	if slot_type != SlotType.PLAYER:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		# If this slot already has a card, clicking clears it
-		if filled_card:
-			clear_slot()
-		else:
-			# BattleUI handles the global card-selection state.
-			# Signal upwards so BattleUI can place the currently selected card.
-			_slot_clicked.emit(self)
+		# 统一交给 BattleUI 处理（已放槽收回 / 空槽放入选中牌）
+		_slot_clicked.emit(self)
 
 
 ## Signal emitted when a player slot is clicked (connected by BattleUI).

@@ -19,6 +19,8 @@ class_name BattleUI extends Control
 
 # ——— signals (forwarded from card interactions) ———
 signal card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapon: String, invincible: int, attack_range: String)
+signal card_placed_to_slot(slot: CardSlot, card: Card)
+signal card_recalled_from_slot(slot: CardSlot, card: Card)
 
 # ——————————————————————————————
 #  BattleController reference
@@ -69,7 +71,7 @@ signal card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapo
 @onready var equip_confirm_btn: Button     = $EquipmentPanel/VBox/ConfirmBtn
 @onready var equip_distance_spin: SpinBox  = $EquipmentPanel/VBox/DistanceSpin
 @onready var equip_move_tendency: OptionButton = $EquipmentPanel/VBox/MoveTendencyOption
-@onready var equip_enemy_neigong_level: SpinBox = $EquipmentPanel/VBox/EnemyNeigongLevelSpin
+@onready var equip_enemy_neigong_level: OptionButton = $EquipmentPanel/VBox/EnemyNeigongLevelOption
 
 # ——————————————————————————————
 #  Qinggong direction (phase 3)
@@ -113,6 +115,7 @@ signal card_hovered_for_display(card_data: BaseCardData, sub_type: String, weapo
 # ——————————————————————————————
 
 var selected_qinggong_dir: String = ""        ## "pull" / "push" / ""
+var selected_hand_card: Card = null           ## 当前选中的手牌（点牌选槽）
 var available_weapons: Array[WeaponCardData] = []
 var available_neigongs: Array[NeigongCardData] = []
 var available_qinggongs: Array[QinggongCardData] = []
@@ -261,6 +264,13 @@ func _populate_equipment_dropdowns() -> void:
 		equip_move_tendency.add_item("远离")
 		equip_move_tendency.add_item("不动")
 		equip_move_tendency.select(0)
+
+	# 敌方内功等级（1-6 级，默认 3 级）
+	if equip_enemy_neigong_level:
+		equip_enemy_neigong_level.clear()
+		for lv in range(1, 7):
+			equip_enemy_neigong_level.add_item("%d级" % lv)
+		equip_enemy_neigong_level.select(2)
 
 
 # ——————————————————————————————
@@ -549,7 +559,7 @@ func _on_equip_confirm() -> void:
 
 	var initial_distance: int = int(equip_distance_spin.value) if equip_distance_spin else -1
 	var move_tendency: String = _move_tendency_string()
-	var enemy_neigong_level: int = int(equip_enemy_neigong_level.value) if equip_enemy_neigong_level else -1
+	var enemy_neigong_level: int = equip_enemy_neigong_level.selected + 1 if equip_enemy_neigong_level else -1
 
 	battle_controller.confirm_equipment(
 		chosen_weapon, chosen_neigong, chosen_qinggong, deck_cards,
@@ -699,11 +709,17 @@ func _on_card_hovered_for_display(card_data: BaseCardData, sub_type: String, wea
 # ——————————————————————————————
 
 func _on_player_slot_clicked(slot: CardSlot) -> void:
-	# 点已放牌的槽位 = 收回该牌回手牌（改主意的入口）；空槽位点击无操作
+	# 点已放牌的槽位 = 收回该牌
 	if slot.has_card():
-		slot.clear_slot()
-		_refresh_hand_display()
-		_refresh_placed_card_states()
+		_recall_from_slot(slot.filled_card)
+		return
+
+	# 点空槽位：若有选中手牌 → 放入该槽（不再自动填第一个空槽）
+	if selected_hand_card != null:
+		_place_selected_to_slot(slot)
+	else:
+		if character_detail:
+			character_detail.text = "请先点选手牌，再点目标出牌槽"
 
 
 func _on_enemy_slot_clicked(_slot: CardSlot) -> void:
@@ -758,38 +774,19 @@ func _create_card_ui(card: Card, weapon: WeaponCardData) -> CardUI:
 
 
 func _on_hand_card_clicked(p_card: Card) -> void:
-	# 点已入槽的卡 = 收回手牌（改主意）
+	# 点已入槽的卡 = 收回
 	if _is_card_placed(p_card):
-		_remove_card_from_slot(p_card)
+		_recall_from_slot(p_card)
 		if character_detail:
 			character_detail.text = "「%s」已收回" % p_card.data.card_name
 		return
 
-	# 出牌校验（冷却/资源/武器/距离），拦截并提示原因
-	var distance: int = battle_controller.current_distance
-	var player_ref: Player = battle_controller.player
-	var can_play: bool = p_card.can_play(
-		player_ref.inner, player_ref.anger, distance, player_ref.equipped_weapon
-	)
-	if not can_play:
-		if character_detail:
-			character_detail.text = "「%s」无法出牌：%s" % [p_card.data.card_name, _get_unplayable_reason(p_card)]
-		return  # card is on cooldown, insufficient resources, weapon mismatch, or out of range
-
-	# 自动放入第一个可见的空槽位
-	var empty_slot: CardSlot = null
-	for slot in player_slots:
-		if slot.visible and not slot.has_card():
-			empty_slot = slot
-			break
-	if empty_slot == null:
-		if character_detail:
-			character_detail.text = "出牌槽已满（最多 %d 张）" % player_slots.size()
-		return
-
-	empty_slot.place_card(p_card)
-	empty_slot.set_equipped_weapon(player_ref.equipped_weapon)
-	_refresh_placed_card_states()
+	# 点同牌 = 取消选中；点另一张 = 切换选中
+	if selected_hand_card == p_card:
+		selected_hand_card = null
+	else:
+		selected_hand_card = p_card
+	_refresh_hand_selection()
 
 
 ## Explain why [param p_card] cannot be played right now (for player feedback).
@@ -847,14 +844,48 @@ func _refresh_placed_card_states() -> void:
 			cui.set_used(_is_card_placed(cui.card))
 
 
-## 把已放入槽位的卡收回手牌（玩家改主意的入口）。
-func _remove_card_from_slot(p_card: Card) -> void:
+## 把选中手牌放入指定槽（含 can_play 校验；放置后清选中并发出信号）。
+func _place_selected_to_slot(slot: CardSlot) -> void:
+	if selected_hand_card == null:
+		return
+	var card: Card = selected_hand_card
+	var player_ref: Player = battle_controller.player
+	var can_play: bool = card.can_play(
+		player_ref.inner, player_ref.anger, battle_controller.current_distance, player_ref.equipped_weapon
+	)
+	if not can_play:
+		if character_detail:
+			character_detail.text = "「%s」无法出牌：%s" % [card.data.card_name, _get_unplayable_reason(card)]
+		return
+
+	slot.place_card(card)
+	slot.set_equipped_weapon(player_ref.equipped_weapon)
+	selected_hand_card = null
+	_refresh_hand_selection()
+	_refresh_placed_card_states()
+	card_placed_to_slot.emit(slot, card)
+
+
+## 从槽位收回卡牌（点已放槽/点已入槽的手牌），发出信号。
+func _recall_from_slot(p_card: Card) -> void:
 	for slot in player_slots:
 		if slot.filled_card == p_card:
 			slot.clear_slot()
+			card_recalled_from_slot.emit(slot, p_card)
 			break
+	if selected_hand_card == p_card:
+		selected_hand_card = null
 	_refresh_hand_display()
 	_refresh_placed_card_states()
+	_refresh_hand_selection()
+
+
+## 刷新手牌选中高亮（复用 CardUI.set_selected）。
+func _refresh_hand_selection() -> void:
+	for child in hand_container.get_children():
+		var cui: CardUI = child as CardUI
+		if cui and cui.card:
+			cui.set_selected(cui.card == selected_hand_card)
 
 
 # ——————————————————————————————
@@ -914,13 +945,19 @@ func _update_distance_label(dist: int) -> void:
 #  Slot management
 # ——————————————————————————————
 
-## 按可出牌数显隐前 N 个玩家出牌槽（其余隐藏）。
+## 按可出牌数显隐前 N 个出牌槽（玩家/敌方，其余隐藏）。
 func _update_slot_visibility() -> void:
-	var max_cards: int = 4
+	var player_max: int = 4
 	if battle_controller.player != null:
-		max_cards = battle_controller.player.max_cards_per_turn
+		player_max = battle_controller.player.max_cards_per_turn
 	for i in range(player_slots.size()):
-		player_slots[i].visible = i < max_cards
+		player_slots[i].visible = i < player_max
+
+	var enemy_max: int = 4
+	if battle_controller.enemy != null:
+		enemy_max = battle_controller.enemy.max_cards_per_turn
+	for i in range(enemy_slots.size()):
+		enemy_slots[i].visible = i < enemy_max
 
 
 func _clear_all_slots() -> void:
