@@ -77,6 +77,7 @@ func init_from_template(hp_val: int, max_hp_val: int, inner_val: int, max_inner_
 		max_anger = max(10, 10 * neigong.gradation)  ## 怒气上限与内功等级（gradation）挂钩
 		draw_per_turn = DeckUtils.draw_per_turn_for_gradation(neigong.gradation)
 		max_cards_per_turn = DeckUtils.cards_per_turn_for_gradation(neigong.gradation)
+		max_inner = max(neigong.neili, max_cards_per_turn)  ## 内力随内功等级：至少够出满卡
 
 
 func init_deck(cards: Array[Card], initial_draw: int = -1, hand_limit: int = 0) -> void:

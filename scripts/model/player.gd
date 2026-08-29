@@ -61,11 +61,11 @@ func equip_weapon(weapon: WeaponCardData) -> void:
 func equip_neigong(neigong: NeigongCardData) -> void:
 	equipped_neigong = neigong
 	max_hp = 100 + neigong.health
-	max_inner = neigong.neili
-	max_anger = max(10, 10 * neigong.gradation)  ## 怒气上限与内功等级（gradation）挂钩
-	max_hand_size = neigong.cpsx
 	max_cards_per_turn = DeckUtils.cards_per_turn_for_gradation(neigong.gradation)
 	draw_per_turn = DeckUtils.draw_per_turn_for_gradation(neigong.gradation)
+	max_inner = max(neigong.neili, max_cards_per_turn)  ## 内力随内功等级：至少够出满卡
+	max_anger = max(10, 10 * neigong.gradation)  ## 怒气上限与内功等级（gradation）挂钩
+	max_hand_size = neigong.cpsx
 	equipment_changed.emit()
 
 func equip_qinggong(qinggong: QinggongCardData) -> void:
