@@ -21,6 +21,7 @@ func _ready() -> void:
 	_test_c_stun_enemy_breaks_player()
 	_test_d_block_persistent()
 	_test_neigong_level6_max_inner()
+	_test_inner_drain_10_cards()
 	print("========== 结果: %d 通过, %d 失败 ==========" % [_passes, _failures])
 	for bc in _controllers:
 		if is_instance_valid(bc):
@@ -269,3 +270,42 @@ func _test_neigong_level6_max_inner() -> void:
 	p.equip_neigong(ng)
 	_check(p.max_inner >= 10, "max_inner >= 10（实际 %d，出牌上限 %d）" % [p.max_inner, p.max_cards_per_turn])
 	_check(p.max_cards_per_turn == 10, "6级出牌上限 == 10（实际 %d）" % p.max_cards_per_turn)
+
+
+# ——————————————————————————————
+#  阶段6：cards_per_turn=10 连续10张 cost_n=1 逐招扣除
+# ——————————————————————————————
+
+func _test_inner_drain_10_cards() -> void:
+	print("\n[内力] cards_per_turn=10 连续10张 cost_n=1 逐招扣除")
+	var cards: Array = []
+	for i in range(10):
+		cards.append(_make_card("伤", Card.Owner.PLAYER, 1, 0, "5"))
+	var bc := _make_battle(cards, [])
+	bc.player.inner = 10
+	bc.player.max_inner = 10
+	_put_in_hand(bc.player, cards)
+	bc._phase_4_settlement()
+
+	_check(bc.settlement_results.size() == 10, "结算10对")
+	var all_ok: bool = true
+	for r in bc.settlement_results:
+		if (r as CounterSystem.SettlementResult).player_failed != "":
+			all_ok = false
+	_check(all_ok and bc.player.inner == 0, "10张全部生效，内力10→0（实际 %d）" % bc.player.inner)
+	_check(bc.player.inner >= 0, "内力不为负")
+
+	# 内力不足：8 内力 10 张 cost_n=1 → 后 2 张失效回手
+	var cards2: Array = []
+	for i in range(10):
+		cards2.append(_make_card("伤", Card.Owner.PLAYER, 1, 0, "5"))
+	var bc2 := _make_battle(cards2, [])
+	bc2.player.inner = 8
+	_put_in_hand(bc2.player, cards2)
+	bc2._phase_4_settlement()
+	var fails: int = 0
+	for r in bc2.settlement_results:
+		if (r as CounterSystem.SettlementResult).player_failed == "resource":
+			fails += 1
+	_check(fails == 2, "8内力时后2张失效（实际 %d 张失效）" % fails)
+	_check(bc2.player.inner == 0, "内力保持0不为负（实际 %d）" % bc2.player.inner)

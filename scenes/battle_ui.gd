@@ -1016,7 +1016,7 @@ func _refresh_resource_bars() -> void:
 		player_hp_bar.max_value = p.max_hp
 		player_hp_bar.value = p.hp
 	if player_hp_label:
-		player_hp_label.text = "%d / %d" % [p.hp, p.max_hp]
+		player_hp_label.text = "HP %d / %d" % [p.hp, p.max_hp]
 	if player_inner_label:
 		player_inner_label.text = "内力 %d/%d" % [p.inner, p.max_inner]
 	if player_anger_label:
@@ -1027,7 +1027,7 @@ func _refresh_resource_bars() -> void:
 		enemy_hp_bar.max_value = e.max_hp
 		enemy_hp_bar.value = e.hp
 	if enemy_hp_label:
-		enemy_hp_label.text = "%d / %d" % [e.hp, e.max_hp]
+		enemy_hp_label.text = "HP %d / %d" % [e.hp, e.max_hp]
 	if enemy_inner_label:
 		enemy_inner_label.text = "内力 %d/%d" % [e.inner, e.max_inner]
 	if enemy_anger_label:
