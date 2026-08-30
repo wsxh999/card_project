@@ -266,8 +266,9 @@ func _phase_4_settlement() -> void:
 	settlement_results.clear()
 	var n: int = max(player_played_cards.size(), enemy_played_cards.size())
 
-	print("[回合%d] 距离%d 玩家出%d张 敌方出%d张" % [
-		turn_number + 1, current_distance, player_played_cards.size(), enemy_played_cards.size()
+	print("[回合%d] 距离%d" % [turn_number + 1, current_distance])
+	print("[结算] 玩家计划出%d张，敌方计划出%d张，实际结算%d对" % [
+		player_played_cards.size(), enemy_played_cards.size(), n
 	])
 
 	for i in range(n):
@@ -297,6 +298,8 @@ func _phase_4_settlement() -> void:
 			ec = null
 
 		# c. 结算（判克制/伤害/怒气）
+		if pc == null and ec == null:
+			print("  [未出招] 双方均未出招")
 		var sr: CounterSystem.SettlementResult = counter_system.resolve_pair(pc, ec, current_distance, player, enemy)
 		sr.player_failed = pc_fail
 		sr.enemy_failed = ec_fail
