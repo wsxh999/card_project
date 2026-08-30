@@ -275,6 +275,16 @@ func _phase_4_settlement() -> void:
 		var pc: Card = player_played_cards[i] if i < player_played_cards.size() else null
 		var ec: Card = enemy_played_cards[i] if i < enemy_played_cards.size() else null
 
+		# 资源快照（进入本对前的内力/怒气，供 UI 日志）
+		var p_inner_before: int = player.inner
+		var p_anger_before: int = player.anger
+		var e_inner_before: int = enemy.inner
+		var e_anger_before: int = enemy.anger
+		var p_inner_cost: int = 0
+		var p_anger_cost: int = 0
+		var e_inner_cost: int = 0
+		var e_anger_cost: int = 0
+
 		# a. 僵直检查：stun 剩余>0 → 本张卡失效回手（不扣资源）
 		var pc_fail: String = ""
 		var ec_fail: String = ""
@@ -287,15 +297,25 @@ func _phase_4_settlement() -> void:
 			print("  [僵直] 敌方「%s」失效回手" % ec.data.card_name)
 			ec = null
 
-		# b. 资源检查：本卡费用 > 当前剩余 → 失效回手；否则逐卡扣除
-		if pc != null and not _try_spend_card_cost(player, pc):
-			pc_fail = "resource"
-			print("  [资源] 玩家「%s」内力/怒气不足失效回手" % pc.data.card_name)
-			pc = null
-		if ec != null and not _try_spend_card_cost(enemy, ec):
-			ec_fail = "resource"
-			print("  [资源] 敌方「%s」内力/怒气不足失效回手" % ec.data.card_name)
-			ec = null
+		# b. 资源检查：本卡费用 > 当前剩余 → 失效回手；否则逐卡扣除并记录本次费用
+		if pc != null:
+			var pc_cost := _card_cost(pc)
+			if _try_spend_card_cost(player, pc):
+				p_inner_cost = pc_cost[0]
+				p_anger_cost = pc_cost[1]
+			else:
+				pc_fail = "resource"
+				print("  [资源] 玩家「%s」内力/怒气不足失效回手" % pc.data.card_name)
+				pc = null
+		if ec != null:
+			var ec_cost := _card_cost(ec)
+			if _try_spend_card_cost(enemy, ec):
+				e_inner_cost = ec_cost[0]
+				e_anger_cost = ec_cost[1]
+			else:
+				ec_fail = "resource"
+				print("  [资源] 敌方「%s」内力/怒气不足失效回手" % ec.data.card_name)
+				ec = null
 
 		# c. 结算（判克制/伤害/怒气）
 		if pc == null and ec == null:
@@ -307,7 +327,6 @@ func _phase_4_settlement() -> void:
 			sr.failed_player_card = player_played_cards[i]
 		if ec_fail != "":
 			sr.failed_enemy_card = enemy_played_cards[i]
-		settlement_results.append(sr)
 
 		# d. 破克挡 → 僵直（双方对称）
 		if pc != null and ec != null:
@@ -334,6 +353,21 @@ func _phase_4_settlement() -> void:
 			player.play_card(pc)
 		if ec != null and ec.get_sub_type() != "挡":
 			enemy.play_card(ec)
+
+		# 资源快照（本对结束后）写入结果，供 UI 输出「内力 A→B、怒气 C→D」
+		sr.player_inner_before = p_inner_before
+		sr.player_inner_after = player.inner
+		sr.player_anger_before = p_anger_before
+		sr.player_anger_after = player.anger
+		sr.enemy_inner_before = e_inner_before
+		sr.enemy_inner_after = enemy.inner
+		sr.enemy_anger_before = e_anger_before
+		sr.enemy_anger_after = enemy.anger
+		sr.player_inner_cost = p_inner_cost
+		sr.player_anger_cost = p_anger_cost
+		sr.enemy_inner_cost = e_inner_cost
+		sr.enemy_anger_cost = e_anger_cost
+		settlement_results.append(sr)
 
 		# Record enemy card types for AI memory (counter-prediction)
 		if sr.player_card != null:
@@ -480,17 +514,25 @@ func _count_playable_player() -> int:
 	return n
 
 
-## 逐卡扣资源：本卡费用 > 当前剩余内力/怒气 → 返回 false（不扣）；否则扣除并返回 true。
-## [param actor] 为 Player 或 Enemy（均有 inner/anger/spend_inner/spend_anger）。
-func _try_spend_card_cost(actor, card: Card) -> bool:
+## 卡牌资源费用，返回 [need_inner, need_anger]。
+func _card_cost(card: Card) -> Array:
 	var need_inner: int = 0
 	var need_anger: int = 0
-	if card.data is FightCardData:
+	if card != null and card.data is FightCardData:
 		var fc: FightCardData = card.data as FightCardData
 		if fc.cost_n > 0:
 			need_inner = fc.cost_n
 		if fc.cost_a > 0:
 			need_anger = fc.cost_a
+	return [need_inner, need_anger]
+
+
+## 逐卡扣资源：本卡费用 > 当前剩余内力/怒气 → 返回 false（不扣）；否则扣除并返回 true。
+## [param actor] 为 Player 或 Enemy（均有 inner/anger/spend_inner/spend_anger）。
+func _try_spend_card_cost(actor, card: Card) -> bool:
+	var cost := _card_cost(card)
+	var need_inner: int = cost[0]
+	var need_anger: int = cost[1]
 	if need_inner > actor.inner or need_anger > actor.anger:
 		return false
 	if need_inner > 0:

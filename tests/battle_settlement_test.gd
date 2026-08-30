@@ -157,6 +157,14 @@ func _test_b_resource_per_card() -> void:
 	_check(r2.player_card == null and r2.get_player_damage_int() == 0, "第3张不造成伤害")
 	_check(bc.player.inner >= 0, "内力不为负（实际 %d）" % bc.player.inner)
 
+	# 资源前后值写入 SettlementResult
+	_check(r0.player_inner_before == 5 and r0.player_inner_after == 3 and r0.player_inner_cost == 2,
+		"第1张资源字段 5→3 cost2（实际 %d→%d cost%d）" % [r0.player_inner_before, r0.player_inner_after, r0.player_inner_cost])
+	_check(r1.player_inner_before == 3 and r1.player_inner_after == 1 and r1.player_inner_cost == 2,
+		"第2张资源字段 3→1 cost2（实际 %d→%d cost%d）" % [r1.player_inner_before, r1.player_inner_after, r1.player_inner_cost])
+	_check(r2.player_inner_before == 1 and r2.player_inner_after == 1 and r2.player_inner_cost == 0,
+		"第3张资源字段 1→1 cost0（实际 %d→%d cost%d）" % [r2.player_inner_before, r2.player_inner_after, r2.player_inner_cost])
+
 
 # ——————————————————————————————
 #  用例C：破克挡后两招僵直

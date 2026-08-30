@@ -35,6 +35,20 @@ class SettlementResult:
 	var failed_player_card: Card = null ## 失效的玩家卡（player_card 已置 null，供日志）
 	var failed_enemy_card: Card = null  ## 失效的敌方卡
 
+	# ——— 资源快照（进入本对前 / 本对结束后）与本次费用 ———
+	var player_inner_before: int = 0
+	var player_inner_after: int = 0
+	var player_anger_before: int = 0
+	var player_anger_after: int = 0
+	var enemy_inner_before: int = 0
+	var enemy_inner_after: int = 0
+	var enemy_anger_before: int = 0
+	var enemy_anger_after: int = 0
+	var player_inner_cost: int = 0
+	var player_anger_cost: int = 0
+	var enemy_inner_cost: int = 0
+	var enemy_anger_cost: int = 0
+
 	func get_player_damage_int() -> int:
 		return max(int(player_damage), 0)
 

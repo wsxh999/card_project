@@ -664,24 +664,8 @@ func _on_confirm_cards() -> void:
 			cards_to_play.append(slot.filled_card)
 			played_names.append(slot.filled_card.data.card_name)
 
-	# 资源校验：多张牌总消耗（内力+怒气）不能超过当前值，否则阻止结算
-	var need_inner: int = 0
-	var need_anger: int = 0
-	for card in cards_to_play:
-		if card.data is FightCardData:
-			var fc: FightCardData = card.data as FightCardData
-			if fc.cost_n > 0:
-				need_inner += fc.cost_n
-			if fc.cost_a > 0:
-				need_anger += fc.cost_a
-	var player_ref: Player = battle_controller.player
-	if need_inner > player_ref.inner or need_anger > player_ref.anger:
-		if character_detail:
-			character_detail.text = "资源不足：需要 内力%d/怒气%d，当前 内力%d/怒气%d" % [
-				need_inner, need_anger, player_ref.inner, player_ref.anger]
-		_log("[color=#ef476f]资源不足，无法确认出牌！[/color]")
-		return
-
+	# 不在此处一次性汇总校验总资源：逐招资源扣除在结算阶段按卡顺序执行，
+	# 资源不足的卡在结算时失效回手（见 battle_controller._phase_4_settlement）。
 	battle_controller.confirm_player_cards(cards_to_play, selected_qinggong_dir)
 
 	# Log played cards — 逐张带编号列出
