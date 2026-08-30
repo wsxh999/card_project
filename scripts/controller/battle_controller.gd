@@ -336,9 +336,11 @@ func _phase_4_settlement() -> void:
 			var e_sub: String = ec.get_sub_type()
 			if p_sub == "破" and e_sub == "挡":
 				enemy.apply_stun(2)
+				sr.enemy_stunned = true
 				print("  [破克挡] 敌方「%s(挡)」被玩家「%s(破)」克制 → 敌方僵直" % [ec.data.card_name, pc.data.card_name])
 			elif p_sub == "挡" and e_sub == "破":
 				player.apply_stun(2)
+				sr.player_stunned = true
 				print("  [破克挡] 玩家「%s(挡)」被敌方「%s(破)」克制 → 玩家僵直" % [pc.data.card_name, ec.data.card_name])
 
 		# 伤害应用（逐卡）

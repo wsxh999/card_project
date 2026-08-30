@@ -49,6 +49,10 @@ class SettlementResult:
 	var enemy_inner_cost: int = 0
 	var enemy_anger_cost: int = 0
 
+	# ——— 破克挡事件（供 UI 日志输出"破防/僵直"）———
+	var player_stunned: bool = false   ## 本对我方被破防，进入后续2招僵直（敌方破克我方挡）
+	var enemy_stunned: bool = false    ## 本对敌方被破防，进入后续2招僵直（我方破克敌方挡）
+
 	func get_player_damage_int() -> int:
 		return max(int(player_damage), 0)
 

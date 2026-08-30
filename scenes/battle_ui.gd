@@ -122,6 +122,7 @@ var available_qinggongs: Array[QinggongCardData] = []
 var chosen_weapon: WeaponCardData = null
 var chosen_neigong: NeigongCardData = null
 var chosen_qinggong: QinggongCardData = null
+var _insight_at_turn_start: int = 0           ## 本回合开始时的看破值（用于汇总"看破 A→B"）
 
 ## Create a CardUI node. Uses the card_ui scene if available, otherwise
 ## constructs a bare CardUI via script (useful before .tscn is authored).
@@ -366,6 +367,8 @@ func _on_equipment_phase_started() -> void:
 
 func _on_turn_started(turn: int) -> void:
 	selected_qinggong_dir = ""
+	if battle_controller.insight_system != null:
+		_insight_at_turn_start = battle_controller.insight_system.insight_value
 	_refresh_resource_bars()
 	_refresh_hand_display()
 	_update_slot_visibility()
@@ -438,9 +441,18 @@ func _on_settlement_complete(results: Array) -> void:
 	# results is Array[CounterSystem.SettlementResult]
 	var player_total: int = 0
 	var enemy_total: int = 0
-	var played_count: int = 0
+	var player_success: int = 0
+	var player_resource_fail: int = 0
+	var player_stun_fail: int = 0
+	var player_no_card: int = 0
+	var enemy_success: int = 0
+	var enemy_resource_fail: int = 0
+	var enemy_stun_fail: int = 0
+	var enemy_no_card: int = 0
 	var counter_n: int = 0
 	var countered_n: int = 0
+	var neutral_n: int = 0
+
 	for i in range(results.size()):
 		var sr = results[i]
 		if sr == null:
@@ -448,27 +460,107 @@ func _on_settlement_complete(results: Array) -> void:
 		var sr_typed: CounterSystem.SettlementResult = sr as CounterSystem.SettlementResult
 		player_total += sr_typed.get_player_damage_int()
 		enemy_total += sr_typed.get_enemy_damage_int()
+
+		# 统计我方
 		if sr_typed.player_card != null:
-			played_count += 1
-		_show_damage_popup(i, sr_typed)
-		if sr_typed.player_failed != "":
-			_log_fail_line(sr_typed.failed_player_card, sr_typed.player_failed, true)
-		if sr_typed.enemy_failed != "":
-			_log_fail_line(sr_typed.failed_enemy_card, sr_typed.enemy_failed, false)
+			player_success += 1
+		elif sr_typed.player_failed == "resource":
+			player_resource_fail += 1
+		elif sr_typed.player_failed == "stun":
+			player_stun_fail += 1
+		else:
+			player_no_card += 1
+
+		# 统计敌方
+		if sr_typed.enemy_card != null:
+			enemy_success += 1
+		elif sr_typed.enemy_failed == "resource":
+			enemy_resource_fail += 1
+		elif sr_typed.enemy_failed == "stun":
+			enemy_stun_fail += 1
+		else:
+			enemy_no_card += 1
+
+		# 克制统计（仅双方都有牌）
 		if sr_typed.player_card != null and sr_typed.enemy_card != null:
 			var status: String = _counter_status(sr_typed)
 			if status == "counter":
 				counter_n += 1
 			elif status == "countered":
 				countered_n += 1
-			_log_counter_line(sr_typed, status)
-	_log("本回合你打出 %d 张牌：造成 [color=#ffd166]%d[/color] 伤害，受到 [color=#ef476f]%d[/color] 伤害" % [played_count, player_total, enemy_total])
-	if counter_n > 0 or countered_n > 0:
-		_log("本回合克制 [color=#7be495]%d[/color] 次 / 被克制 [color=#ef476f]%d[/color] 次" % [counter_n, countered_n])
+			else:
+				neutral_n += 1
+
+		_show_damage_popup(i, sr_typed)
+		_log_settlement_result(sr_typed, i)
+
+	# ——— 回合汇总 ———
+	_log("\n[color=#ffe08a]本回合共结算 %d 对：[/color]" % results.size())
+	_log("我方成功出招 %d 张，资源不足失效 %d 张，僵直失效 %d 张，未出招 %d 对" % [
+		player_success, player_resource_fail, player_stun_fail, player_no_card])
+	_log("敌方成功出招 %d 张，资源不足失效 %d 张，僵直失效 %d 张，未出招 %d 对" % [
+		enemy_success, enemy_resource_fail, enemy_stun_fail, enemy_no_card])
+	_log("我方造成总伤害 [color=#ffd166]%d[/color]，敌方造成总伤害 [color=#ef476f]%d[/color]" % [
+		player_total, enemy_total])
+	_log("本回合克制 %d 次、被克制 %d 次、中性 %d 次" % [counter_n, countered_n, neutral_n])
+
+	var ins: InsightSystem = battle_controller.insight_system
+	if ins != null:
+		_log("本回合看破值 %d→%d" % [_insight_at_turn_start, ins.insight_value])
+
 	_refresh_resource_bars()
 
 	# Flash slots with counter color coding
 	_flash_counter_results(results)
+
+
+## 逐对完整日志：每一对（含一方未出招/失效）都生成一条完整记录。
+func _log_settlement_result(sr: CounterSystem.SettlementResult, i: int) -> void:
+	var num: String = _circled(i + 1)
+	var p_desc: String = _side_desc(sr.player_card, sr.player_failed, sr.failed_player_card)
+	var e_desc: String = _side_desc(sr.enemy_card, sr.enemy_failed, sr.failed_enemy_card)
+
+	_log("%s「我方」%s vs「敌方」%s" % [num, p_desc, e_desc])
+
+	var relation: String = _counter_relation(sr)
+	if relation != "":
+		_log("  %s" % relation)
+
+	_log("  我方造成伤害 %d，敌方造成伤害 %d" % [sr.get_player_damage_int(), sr.get_enemy_damage_int()])
+	_log("  我方内力 %d→%d，怒气 %d→%d；敌方内力 %d→%d，怒气 %d→%d" % [
+		sr.player_inner_before, sr.player_inner_after, sr.player_anger_before, sr.player_anger_after,
+		sr.enemy_inner_before, sr.enemy_inner_after, sr.enemy_anger_before, sr.enemy_anger_after,
+	])
+
+	if sr.enemy_stunned:
+		_log("  [color=#ffa07a]我方破防敌方，敌方后续2招僵直[/color]")
+	if sr.player_stunned:
+		_log("  [color=#ffa07a]敌方破防我方，我方后续2招僵直[/color]")
+
+
+## 单侧描述：正常出牌 / 失效回手 / 未出招。
+func _side_desc(card: Card, failed: String, failed_card: Card) -> String:
+	if card != null:
+		return "打出【%s(%s)】" % [card.data.card_name, card.get_sub_type()]
+	if failed != "" and failed_card != null:
+		var reason: String = "僵直" if failed == "stun" else "资源不足"
+		return "「%s(%s)」因%s失效回手" % [failed_card.data.card_name, failed_card.get_sub_type(), reason]
+	return "未出招"
+
+
+## 克制关系描述。
+func _counter_relation(sr: CounterSystem.SettlementResult) -> String:
+	if sr.is_distance_invalid:
+		return "距离无效"
+	if sr.player_card == null or sr.enemy_card == null:
+		return "无对手出招，按正常伤害结算"
+	var p_sub: String = sr.player_card.get_sub_type()
+	var e_sub: String = sr.enemy_card.get_sub_type()
+	if CounterSystem.is_counter(p_sub, e_sub):
+		return "我方克制敌方（%s克%s）" % [p_sub, e_sub]
+	if CounterSystem.is_counter(e_sub, p_sub):
+		return "我方被敌方克制（%s克%s）" % [e_sub, p_sub]
+	return "双方中性"
 
 
 ## 克制成败判定（用于日志）。
@@ -482,33 +574,6 @@ func _counter_status(sr: CounterSystem.SettlementResult) -> String:
 	if CounterSystem.is_counter(e_sub, p_sub):
 		return "countered"
 	return "neutral"
-
-
-## 写失效卡（僵直/资源不足回手）到战斗日志。
-func _log_fail_line(card: Card, reason: String, is_player: bool) -> void:
-	if card == null:
-		return
-	var who: String = "「你」" if is_player else "敌方"
-	var label: String = "僵直" if reason == "stun" else "资源不足"
-	var color: String = "#ffa07a" if reason == "stun" else "#ffb347"
-	_log("[color=%s]%s%s 因%s失效（回手）[/color]" % [color, who, card.data.card_name, label])
-
-
-## 写一对卡的克制关系到战斗日志。
-func _log_counter_line(sr: CounterSystem.SettlementResult, status: String) -> void:
-	var p_name: String = sr.player_card.data.card_name
-	var e_name: String = sr.enemy_card.data.card_name
-	var p_sub: String = sr.player_card.get_sub_type()
-	var e_sub: String = sr.enemy_card.get_sub_type()
-	match status:
-		"counter":
-			_log("[color=#7be495]「你」%s(%s) → 克制 敌方 %s(%s) ✅[/color]" % [p_name, p_sub, e_name, e_sub])
-		"countered":
-			_log("[color=#ef476f]「你」%s(%s) → 被克制 敌方 %s(%s) ❌[/color]" % [p_name, p_sub, e_name, e_sub])
-		"invalid":
-			_log("[color=#888888]「你」%s(%s) ↷ 距离无效 敌方 %s(%s)[/color]" % [p_name, p_sub, e_name, e_sub])
-		_:
-			_log("[color=#ffffff]「你」%s(%s) — 中性 敌方 %s(%s)[/color]" % [p_name, p_sub, e_name, e_sub])
 
 
 func _on_battle_ended(winner: String) -> void:
