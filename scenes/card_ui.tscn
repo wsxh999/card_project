@@ -32,6 +32,22 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_cardbg"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.18, 0.19, 0.24, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.3, 0.32, 0.4, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
 [node name="CardUI" type="Control" unique_id=1082689134]
 layout_mode = 3
 anchors_preset = 15
@@ -43,7 +59,7 @@ offset_right = 0.0
 offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
-custom_minimum_size = Vector2(120, 168)
+custom_minimum_size = Vector2(126, 176)
 script = ExtResource("1_5x102")
 
 [node name="CardBG" type="Panel" parent="." unique_id=426828668]
@@ -54,14 +70,15 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_cardbg")
 
 [node name="TypeBadge" type="ColorRect" parent="." unique_id=148077858]
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -60.0
-offset_right = 60.0
+offset_left = -63.0
+offset_right = 63.0
 offset_bottom = 30.0
 grow_horizontal = 2
 mouse_filter = 2
@@ -71,8 +88,8 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -55.0
-offset_right = 55.0
+offset_left = -58.0
+offset_right = 58.0
 offset_bottom = 24.0
 grow_horizontal = 2
 
@@ -80,7 +97,7 @@ grow_horizontal = 2
 layout_mode = 0
 offset_left = 4.0
 offset_top = 66.0
-offset_right = 114.0
+offset_right = 122.0
 offset_bottom = 89.0
 
 [node name="DefenseLabel" type="Label" parent="." unique_id=2026306574]
@@ -104,19 +121,28 @@ offset_bottom = 23.0
 
 [node name="CDOverlay" type="ColorRect" parent="." unique_id=479765157]
 layout_mode = 1
-offset_right = 120.0
-offset_bottom = 170.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
 
 [node name="CDLabel" type="Label" parent="." unique_id=1321914787]
 layout_mode = 1
-offset_right = 120.0
-offset_bottom = 170.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="BannedMark" type="Label" parent="." unique_id=535847369]
 layout_mode = 1
-offset_right = 120.0
-offset_bottom = 170.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="SelectBorder" type="Panel" parent="." unique_id=900000011]
 layout_mode = 1

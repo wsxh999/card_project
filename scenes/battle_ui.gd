@@ -132,7 +132,7 @@ func _create_card_ui_node() -> CardUI:
 			return packed.instantiate() as CardUI
 	# Fallback: bare instance (no pre-built child nodes; labels created on the fly)
 	var cui: CardUI = CardUI.new()
-	cui.custom_minimum_size = Vector2(120, 170)
+	cui.custom_minimum_size = Vector2(126, 176)
 	return cui
 
 
