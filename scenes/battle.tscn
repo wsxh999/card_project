@@ -320,27 +320,27 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -290.0
-offset_top = -200.0
-offset_right = -30.0
-offset_bottom = -130.0
+offset_left = -260.0
+offset_top = -80.0
+offset_right = -16.0
+offset_bottom = -40.0
 grow_horizontal = 0
 grow_vertical = 0
 
 [node name="PullBtn" type="Button" parent="BattleUI/QinggongPanel" unique_id=699491462]
 layout_mode = 0
-offset_left = 10.0
-offset_top = 10.0
-offset_right = 130.0
-offset_bottom = 60.0
+offset_left = 8.0
+offset_top = 5.0
+offset_right = 124.0
+offset_bottom = 35.0
 text = "拉近"
 
 [node name="PushBtn" type="Button" parent="BattleUI/QinggongPanel" unique_id=96762536]
 layout_mode = 0
-offset_left = 140.0
-offset_top = 10.0
-offset_right = 260.0
-offset_bottom = 60.0
+offset_left = 132.0
+offset_top = 5.0
+offset_right = 248.0
+offset_bottom = 35.0
 text = "拉远"
 
 [node name="ControlsPanel" type="Panel" parent="BattleUI" unique_id=342059457]
@@ -350,10 +350,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -290.0
-offset_top = -120.0
-offset_right = -30.0
-offset_bottom = -20.0
+offset_left = -260.0
+offset_top = -36.0
+offset_right = -16.0
+offset_bottom = 0.0
 grow_horizontal = 0
 grow_vertical = 0
 
@@ -362,10 +362,10 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 10.0
-offset_top = 10.0
-offset_right = -10.0
-offset_bottom = -10.0
+offset_left = 8.0
+offset_top = 3.0
+offset_right = -8.0
+offset_bottom = -3.0
 text = "确认出牌"
 
 [node name="PopupContainer" type="Control" parent="BattleUI" unique_id=80066706]
@@ -425,13 +425,13 @@ text = "再来一局"
 layout_mode = 1
 anchors_preset = 0
 anchor_left = 0.0
-anchor_top = 1.0
+anchor_top = 0.0
 anchor_right = 0.0
-anchor_bottom = 1.0
-offset_left = 20.0
-offset_top = -590.0
-offset_right = 300.0
-offset_bottom = -400.0
+anchor_bottom = 0.0
+offset_left = 16.0
+offset_top = 512.0
+offset_right = 316.0
+offset_bottom = 706.0
 grow_horizontal = 1
 grow_vertical = 0
 
@@ -444,26 +444,31 @@ offset_bottom = 35.0
 text = "角色信息"
 
 [node name="DetailLabel" type="Label" parent="BattleUI/CharacterDisplay" unique_id=900000004]
-layout_mode = 0
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 offset_left = 8.0
 offset_top = 40.0
-offset_right = 270.0
-offset_bottom = 380.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
 autowrap_mode = 2
 text = "悬停手牌查看卡牌详情"
 
 [node name="BattleLog" type="Panel" parent="BattleUI" unique_id=900000005]
 layout_mode = 1
 anchors_preset = 0
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -300.0
-offset_top = -590.0
-offset_right = -20.0
-offset_bottom = -400.0
-grow_horizontal = 0
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_left = 1004.0
+offset_top = 512.0
+offset_right = 1264.0
+offset_bottom = 638.0
+grow_horizontal = 1
 grow_vertical = 0
 
 [node name="LogTitle" type="Label" parent="BattleUI/BattleLog" unique_id=900000006]

@@ -18,7 +18,7 @@ enum SlotType { PLAYER, ENEMY }
 
 # ——— child references ———
 @onready var card_display: CardUI = $CardUI
-@onready var empty_bg: ColorRect  = $EmptyBG
+@onready var empty_bg: Panel      = $EmptyBG
 @onready var slot_label: Label    = $SlotLabel
 
 var filled_card: Card = null
