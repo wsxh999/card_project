@@ -212,6 +212,9 @@ func tick_cooldowns() -> void:
 func tick_status_effects() -> void:
 	var to_remove: Array = []
 	for eff in status_effects:
+		# 僵直（stun）按"后续招数"结算，不在此递减（见 consume_stun_action）。
+		if not eff.has("duration"):
+			continue
 		eff["duration"] = eff["duration"] - 1
 		# 中毒等 DoT：每回合扣血
 		if eff["type"] == "poison":
@@ -229,21 +232,32 @@ func add_status_effect(type: String, value: float, duration: int) -> void:
 	status_effects.append({ "type": type, "value": value, "duration": duration })
 
 
-## 是否处于僵直状态（stun 剩余 > 0）。
+## 是否处于僵直状态（stun 剩余行动次数 > 0）。
 func is_stunned() -> bool:
 	for eff in status_effects:
-		if eff["type"] == "stun" and int(eff["duration"]) > 0:
+		if eff["type"] == "stun" and int(eff.get("remaining_actions", 0)) > 0:
 			return true
 	return false
 
 
-## 施加僵直（覆盖旧僵直，避免叠加）。
-func apply_stun(duration: int) -> void:
+## 施加僵直（覆盖旧僵直，避免叠加）。[param actions] 为后续失效的招数。
+func apply_stun(actions: int) -> void:
 	for i in range(status_effects.size() - 1, -1, -1):
 		if status_effects[i]["type"] == "stun":
 			status_effects.remove_at(i)
-	status_effects.append({ "type": "stun", "value": 0, "duration": duration })
+	status_effects.append({ "type": "stun", "value": 0, "remaining_actions": actions })
 	stat_changed.emit()
+
+
+## 消耗一次僵直行动（该方一张卡因僵直失效时调用）。减到 0 立即清除。
+func consume_stun_action() -> void:
+	for i in range(status_effects.size() - 1, -1, -1):
+		if status_effects[i]["type"] == "stun":
+			status_effects[i]["remaining_actions"] = int(status_effects[i].get("remaining_actions", 0)) - 1
+			if int(status_effects[i]["remaining_actions"]) <= 0:
+				status_effects.remove_at(i)
+			stat_changed.emit()
+			return
 
 
 ## Check combat-end conditions.

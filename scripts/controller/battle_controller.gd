@@ -291,10 +291,12 @@ func _phase_4_settlement() -> void:
 		if pc != null and player.is_stunned():
 			pc_fail = "stun"
 			print("  [僵直] 玩家「%s」失效回手" % pc.data.card_name)
+			player.consume_stun_action()
 			pc = null
 		if ec != null and enemy.is_stunned():
 			ec_fail = "stun"
 			print("  [僵直] 敌方「%s」失效回手" % ec.data.card_name)
+			enemy.consume_stun_action()
 			ec = null
 
 		# b. 资源检查：本卡费用 > 当前剩余 → 失效回手；否则逐卡扣除并记录本次费用
